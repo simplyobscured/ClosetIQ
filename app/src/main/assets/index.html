@@ -1,0 +1,3071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClosetIQ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            wall: '#0F0E0C',
+            surface: '#181613',
+            ink: '#F5F2EB',
+            muted: '#9C9488',
+            line: '#2B2722',
+            twine: '#A88967',
+            wood: '#8A5A3C',
+            woodDark: '#4D2F1C',
+            accent: '#E09F5A'
+          }
+        }
+      }
+    };
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0F0E0C;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -10%, rgba(245, 198, 122, 0.12), transparent 65%),
+        radial-gradient(rgba(255, 240, 214, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 28px 28px;
+      color: #F5F2EB;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .card-shadow { box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 245, 225, 0.04); }
+    .drop-active { border-color: #E09F5A !important; background-color: rgba(224, 159, 90, 0.06) !important; }
+
+    /* Volumetric pendant lamp spotlight cone */
+    .lamp-cone {
+      background: linear-gradient(
+        180deg,
+        rgba(255, 214, 140, 0.30) 0%,
+        rgba(255, 198, 110, 0.14) 38%,
+        rgba(255, 185, 90, 0.04) 75%,
+        transparent 100%
+      );
+      clip-path: polygon(44% 0%, 56% 0%, 96% 100%, 4% 100%);
+      filter: blur(8px);
+      pointer-events: none;
+    }
+    .lamp-bulb-glow {
+      background: radial-gradient(circle, #FFF3D1 0%, #F5C36A 38%, rgba(245, 166, 35, 0.25) 68%, transparent 100%);
+      filter: blur(6px);
+      pointer-events: none;
+    }
+    .spotlight-floor {
+      background: radial-gradient(ellipse 55% 24% at 50% 50%, rgba(255, 206, 122, 0.16) 0%, transparent 75%);
+      pointer-events: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Gentle breeze sway on hangers */
+    @keyframes swayLeft {
+      0%, 100% { transform: rotate(-0.8deg); }
+      50% { transform: rotate(0.9deg); }
+    }
+    @keyframes swayRight {
+      0%, 100% { transform: rotate(0.9deg); }
+      50% { transform: rotate(-0.7deg); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes pulseScan {
+      0%, 100% { transform: translateY(0%); opacity: 0.7; }
+      50% { transform: translateY(100%); opacity: 0.25; }
+    }
+    .animate-fade-up { animation: fadeUp 0.28s ease-out both; }
+    .hanger-sway-a { transform-origin: top center; animation: swayLeft 5.8s ease-in-out infinite; }
+    .hanger-sway-b { transform-origin: top center; animation: swayRight 6.4s ease-in-out infinite; }
+    .hanger-sway-a:hover, .hanger-sway-b:hover { animation-play-state: paused; transform: rotate(0deg) scale(1.03); }
+
+    /* Garment hanging shadow */
+    .garment-shadow { filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.58)); }
+
+    /* Dark leather/kraft boutique hang-tag */
+    .hang-tag {
+      background: #1E1A16;
+      border: 1px solid #3C342B;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Braided brass/twine wire */
+    .twine-line {
+      height: 3px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #6E563E,
+        #6E563E 5px,
+        #C7A275 5px,
+        #C7A275 9px
+      );
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Scan line animation during algorithmic pass */
+    .scan-bar {
+      animation: pulseScan 1.1s ease-in-out infinite;
+    }
+
+    /* Outfit rack scroll smooth */
+    #clotheslineScroll {
+      scroll-behavior: smooth;
+    }
+
+    /* Pull-up "MISSING" second screen sheet */
+    #missingSheet {
+      transform: translateY(100%);
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #missingSheet.open {
+      transform: translateY(0%);
+    }
+
+    /* Tactile vintage "MISSING" paper poster */
+    .missing-poster {
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255,255,255,0.45), transparent 55%),
+        linear-gradient(170deg, #F4EBDC 0%, #E8DAC3 100%);
+      color: #1F1A16;
+      border: 1.5px solid #C8B496;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55), inset 0 0 28px rgba(139, 108, 66, 0.14);
+      position: relative;
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    .missing-poster:hover {
+      transform: translateY(-4px) rotate(0deg) !important;
+      box-shadow: 0 18px 36px rgba(0, 0, 0, 0.72), 0 0 0 2px rgba(245, 158, 11, 0.65);
+    }
+    .missing-stamp {
+      font-family: Georgia, 'Times New Roman', serif;
+      letter-spacing: 0.18em;
+    }
+  </style>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0F0E0C">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ClosetIQ">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-100 selection:text-amber-200">
+
+  <!-- Hidden File Inputs -->
+  <input id="bulkFileInput" type="file" accept="image/*" multiple class="hidden" />
+  <input id="addArticleInput" type="file" accept="image/*" multiple class="hidden" />
+  <input id="profilePhotoInput" type="file" accept="image/*" class="hidden" />
+
+  <!-- Top Navigation Header -->
+  <header id="appHeader" class="sticky top-0 z-30 bg-wall/90 backdrop-blur-md border-b border-line hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-amber-500 text-stone-950 font-semibold flex items-center justify-center">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+        </div>
+        <div class="leading-tight">
+          <span class="font-semibold tracking-tight text-ink text-base">ClosetIQ</span>
+          
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 bg-stone-900/80 p-1 rounded-xl border border-line">
+        <button data-tab="rack" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="shirt" class="w-3.5 h-3.5"></i>
+          <span>Outfit Line</span>
+        </button>
+        <button data-tab="profile" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+          <span>You</span>
+        </button>
+        <button data-tab="wardrobe" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Wardrobe</span>
+          <span id="wardrobeBadge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-stone-800/90 text-stone-300 font-semibold">0</span>
+        </button>
+        <button data-tab="lookbook" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+          <i data-lucide="bookmark" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Saved</span>
+          <span id="savedBadge" class="px-1.5 py-0.5 text-[10px] rounded-full bg-stone-800/90 text-stone-300 font-semibold">0</span>
+        </button>
+      </nav>
+
+      <button id="headerAddBtn" class="shrink-0 inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-amber-500 text-stone-950 font-semibold text-xs sm:text-sm font-medium hover:bg-stone-800 transition active:scale-[0.98]">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        <span class="hidden sm:inline">Add Article</span>
+        <span class="sm:hidden">Add</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- =================================================================
+         STAGE 1: "YOUR OUTFIT" — DARK STUDIO, LAMP & EMPTY WIRES
+         ================================================================= -->
+    <section id="view-upload" class="relative min-h-screen flex flex-col justify-between overflow-hidden animate-fade-up">
+      <!-- Overhead Pendant Spotlight Lamp -->
+      <div class="pointer-events-none fixed inset-x-0 top-0 z-0 flex flex-col items-center">
+        <div class="w-[2px] h-10 sm:h-12 bg-stone-600"></div>
+        <svg viewBox="0 0 120 44" class="w-24 sm:w-28 -mt-1 drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)]">
+          <defs>
+            <linearGradient id="lampShadeGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#29241E"/>
+              <stop offset="50%" stop-color="#4A3F32"/>
+              <stop offset="100%" stop-color="#1E1A16"/>
+            </linearGradient>
+          </defs>
+          <rect x="52" y="0" width="16" height="8" rx="3" fill="#B58952"/>
+          <path d="M52 7 L68 7 L112 36 C114 38, 111 40, 108 40 L12 40 C9 40, 6 38, 8 36 Z" fill="url(#lampShadeGrad)" stroke="#705A40" stroke-width="1"/>
+          <ellipse cx="60" cy="39" rx="48" ry="4" fill="#FDE6A8" opacity="0.9"/>
+        </svg>
+        <div class="w-36 h-16 -mt-8 lamp-bulb-glow rounded-full"></div>
+        <div class="w-[460px] sm:w-[680px] h-[68vh] -mt-12 lamp-cone"></div>
+      </div>
+
+      <!-- Top Minimal Title -->
+      <div class="relative z-10 pt-14 sm:pt-16 px-4 sm:px-6 text-center space-y-2">
+        <h1 class="text-4xl sm:text-5xl font-bold tracking-tight text-ink drop-shadow-[0_2px_16px_rgba(245,198,122,0.18)]">ClosetIQ</h1>
+        <p class="text-xs sm:text-sm text-muted max-w-md mx-auto">Empty wires beneath the spotlight. Scan your wardrobe once to hang curated outfits across the line.</p>
+      </div>
+
+      <!-- Center: Spaced Empty Wires with Realistic Wooden Hangers -->
+      <div id="bulkDropZone" class="relative z-10 flex-1 flex flex-col justify-center gap-8 sm:gap-12 my-4 sm:my-6 py-4 cursor-pointer transition select-none">
+        <!-- Wire 1 -->
+        <div class="relative w-full h-20">
+          <div class="w-3.5 h-3.5 rounded-full bg-stone-950 border-2 border-amber-500/70 shadow-lg absolute left-3 sm:left-6 top-1.5 z-20"></div>
+          <div class="w-3.5 h-3.5 rounded-full bg-stone-950 border-2 border-amber-500/70 shadow-lg absolute right-3 sm:right-6 top-1.5 z-20"></div>
+          <svg viewBox="0 0 1200 40" preserveAspectRatio="none" class="w-full h-10 absolute top-0 left-0 z-10 pointer-events-none">
+            <path d="M0,12 Q600,32 1200,12" fill="none" stroke="#9C7A54" stroke-width="2.6" stroke-dasharray="10 4"/>
+          </svg>
+          <div id="welcomeWire1" class="relative z-10 w-full flex justify-around items-start px-8 sm:px-24 pointer-events-none"></div>
+        </div>
+
+        <!-- Wire 2 -->
+        <div class="relative w-full h-20">
+          <div class="w-3.5 h-3.5 rounded-full bg-stone-950 border-2 border-amber-500/70 shadow-lg absolute left-3 sm:left-6 top-1.5 z-20"></div>
+          <div class="w-3.5 h-3.5 rounded-full bg-stone-950 border-2 border-amber-500/70 shadow-lg absolute right-3 sm:right-6 top-1.5 z-20"></div>
+          <svg viewBox="0 0 1200 40" preserveAspectRatio="none" class="w-full h-10 absolute top-0 left-0 z-10 pointer-events-none">
+            <path d="M0,11 Q600,32 1200,11" fill="none" stroke="#8C6D4B" stroke-width="2.4" stroke-dasharray="10 4"/>
+          </svg>
+          <div id="welcomeWire2" class="relative z-10 w-full flex justify-around items-start px-12 sm:px-28 pointer-events-none opacity-85"></div>
+        </div>
+
+        <!-- Waiting Pill -->
+        <div class="text-center pointer-events-none -my-3">
+          <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-stone-900/90 text-xs font-medium text-stone-300 border border-line shadow-lg backdrop-blur-sm">
+            Waiting to scan your clothes · or drop photos directly onto the wires
+          </span>
+        </div>
+
+        <!-- Wire 3 -->
+        <div class="relative w-full h-12 opacity-60">
+          <div class="w-3 h-3 rounded-full bg-stone-950 border-2 border-amber-700/60 shadow absolute left-3 sm:left-6 top-2 z-20"></div>
+          <div class="w-3 h-3 rounded-full bg-stone-950 border-2 border-amber-700/60 shadow absolute right-3 sm:right-6 top-2 z-20"></div>
+          <svg viewBox="0 0 1200 40" preserveAspectRatio="none" class="w-full h-10 absolute top-0 left-0 z-10 pointer-events-none">
+            <path d="M0,12 Q600,30 1200,12" fill="none" stroke="#7A5F42" stroke-width="2.2" stroke-dasharray="10 4"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Staged Uploaded Articles Preview -->
+      <div id="stagingPanel" class="hidden relative z-10 max-w-4xl w-full mx-auto px-4 sm:px-6 pb-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-semibold text-ink"><span id="stagedCount">0</span> articles ready to scan</h3>
+            <p id="stagedHint" class="text-xs text-muted">Adjust any category if needed, then hang your outfits.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="addMoreStagingBtn" class="px-3 py-1.5 rounded-xl border border-line bg-surface hover:bg-stone-800 text-xs font-medium text-ink transition inline-flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add more
+            </button>
+            <button id="clearStagingBtn" class="px-3 py-1.5 rounded-xl text-xs font-medium text-red-400 hover:bg-red-950/40 transition">Clear</button>
+          </div>
+        </div>
+        <div id="stagingGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 max-h-[260px] overflow-y-auto pr-1"></div>
+        <div class="bg-surface rounded-2xl border border-line p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 card-shadow">
+          <div id="categoryCheckRow" class="flex flex-wrap items-center gap-2 text-xs"></div>
+          <button id="startAnalysisBtn" class="shrink-0 px-6 py-2.5 rounded-xl bg-amber-500 text-stone-950 text-sm font-semibold hover:bg-amber-400 transition inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed active:scale-[0.98]">
+            <i data-lucide="wand-2" class="w-4 h-4"></i>
+            <span>Analyze &amp; Hang Outfits</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Bottom Primary CTA Bar -->
+      <div class="relative z-10 pb-20 sm:pb-12 pt-3 px-4 flex flex-col items-center gap-2.5">
+        <button id="bulkBrowseBtn" type="button" class="px-8 py-4 rounded-2xl bg-amber-500 text-stone-950 text-base font-semibold shadow-[0_10px_30px_rgba(245,158,11,0.28)] hover:bg-amber-400 transition inline-flex items-center gap-2.5 active:scale-[0.98]">
+          <i data-lucide="shirt" class="w-5 h-5"></i>
+          <span>Hang Your Clothes</span>
+        </button>
+        <button id="loadSampleLinkBtn" type="button" class="text-xs font-medium text-muted hover:text-amber-300 underline underline-offset-4 transition">
+          or preview with sample clothes
+        </button>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         STAGE 2: LIVE ALGORITHMIC SCAN & ANALYSIS VIEW
+         ================================================================= -->
+    <section id="view-analyzing" class="hidden min-h-screen flex items-center justify-center max-w-2xl mx-auto px-4 py-12">
+      <div class="w-full bg-surface rounded-3xl border border-line card-shadow p-6 sm:p-8 space-y-6 animate-fade-up">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-accent">Algorithm Running</span>
+            <h2 id="scanHeading" class="text-xl font-bold text-ink mt-0.5">Scanning each garment…</h2>
+          </div>
+          <span id="scanPercent" class="text-2xl font-bold text-ink tabular-nums">0%</span>
+        </div>
+
+        <!-- Progress bar -->
+        <div class="h-2 bg-stone-800 rounded-full overflow-hidden">
+          <div id="scanProgressBar" class="h-full bg-gradient-to-r from-ink via-amber-700 to-amber-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- Current Garment Scanner Card -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center bg-wall/70 rounded-2xl border border-line p-4">
+          <div class="sm:col-span-5 relative aspect-square bg-surface rounded-xl border border-line overflow-hidden flex items-center justify-center p-3">
+            <img id="scanThumb" src="" alt="Scanning item" class="max-w-full max-h-full object-contain rounded-lg" />
+            <div class="scan-bar absolute inset-x-0 top-0 h-1 bg-amber-950/400/80 shadow-[0_0_12px_rgba(245,158,11,0.8)]"></div>
+          </div>
+          <div class="sm:col-span-7 space-y-2.5 text-sm">
+            <div class="flex items-center gap-2">
+              <span id="scanSwatch" class="w-4 h-4 rounded-full border border-stone-700 shrink-0"></span>
+              <span id="scanItemName" class="font-semibold text-ink truncate">Preparing…</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-surface rounded-lg border border-line p-2">
+                <span class="text-muted block text-[10px]">Dominant Color</span>
+                <span id="scanColorName" class="font-semibold text-ink">—</span>
+              </div>
+              <div class="bg-surface rounded-lg border border-line p-2">
+                <span class="text-muted block text-[10px]">Undertone</span>
+                <span id="scanUndertone" class="font-semibold text-ink">—</span>
+              </div>
+              <div class="bg-surface rounded-lg border border-line p-2">
+                <span class="text-muted block text-[10px]">HSL Values</span>
+                <span id="scanHsl" class="font-semibold text-ink tabular-nums">—</span>
+              </div>
+              <div class="bg-surface rounded-lg border border-line p-2">
+                <span class="text-muted block text-[10px]">2026 Trend Fit</span>
+                <span id="scanTrend" class="font-semibold text-amber-300 truncate block">—</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step Checklist -->
+        <div id="scanSteps" class="space-y-2 text-xs">
+          <div data-step="1" class="flex items-center gap-2 text-muted"><i data-lucide="circle" class="w-3.5 h-3.5"></i><span>Extracting dominant colors &amp; undertones from every photo</span></div>
+          <div data-step="2" class="flex items-center gap-2 text-muted"><i data-lucide="circle" class="w-3.5 h-3.5"></i><span>Computing color theory harmony (Complementary, Analogous, Monochromatic, 60-30-10)</span></div>
+          <div data-step="3" class="flex items-center gap-2 text-muted"><i data-lucide="circle" class="w-3.5 h-3.5"></i><span>Scoring outfits against 2026 fashion trend palettes (Cloud Dancer, Transformative Teal, Earthy Minimalism)</span></div>
+          <div data-step="4" class="flex items-center gap-2 text-muted"><i data-lucide="circle" class="w-3.5 h-3.5"></i><span>Hanging top-ranked combinations across your clothesline</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         STAGE 3: THE CLOTHESLINE RACK VIEW (HANGERS ON STRING ACROSS)
+         ================================================================= -->
+    <section id="view-rack" class="hidden pb-16">
+
+      <!-- Filter & Control Strip -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="trendFilterBar">
+          <button data-trend="All" class="trend-pill px-3 py-1.5 rounded-full text-xs font-medium bg-amber-500 text-stone-950 font-semibold transition shrink-0">All Outfits</button>
+          <button data-trend="Cloud Dancer" class="trend-pill px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition shrink-0">Cloud Dancer '26</button>
+          <button data-trend="Earthy Minimal" class="trend-pill px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition shrink-0">Earthy Minimal</button>
+          <button data-trend="Trend Pop" class="trend-pill px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition shrink-0">2026 Statement Pop</button>
+          <button data-trend="Monochrome" class="trend-pill px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition shrink-0">90s Monochrome</button>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <select id="rackOccasion" class="rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink focus:outline-none focus:border-ink">
+            <option value="Any">All Styles</option>
+            <option value="Casual">Casual</option>
+            <option value="Smart Casual">Smart Casual</option>
+            <option value="Formal">Formal</option>
+            <option value="Sporty">Sporty</option>
+            <option value="Streetwear">Streetwear</option>
+          </select>
+          <button id="rerunAlgoBtn" class="px-3 py-1.5 rounded-xl bg-surface border border-line hover:border-ink text-xs font-medium text-ink transition inline-flex items-center gap-1.5" title="Re-run full analysis animation">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span class="hidden sm:inline">Re-analyze</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ===== SIGNATURE HORIZONTAL CLOTHESLINE STRING WITH CENTRAL LAMP ===== -->
+      <div class="relative w-full mt-1 overflow-hidden">
+        <!-- Overhead Pendant Lamp Centered Above the Line (Click to Randomize Spotlight Outfit!) -->
+        <div class="relative z-20 flex flex-col items-center -mb-5 pointer-events-none">
+          <div class="w-[2px] h-5 bg-stone-600"></div>
+          <button id="lampShuffleBtn" type="button" title="Click lamp to spotlight a random outfit" class="pointer-events-auto group flex flex-col items-center focus:outline-none">
+            <svg viewBox="0 0 120 44" class="w-24 sm:w-28 drop-shadow-[0_6px_14px_rgba(0,0,0,0.85)] transition-transform group-hover:scale-105">
+              <defs>
+                <linearGradient id="rackLampGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#26211B"/>
+                  <stop offset="50%" stop-color="#524536"/>
+                  <stop offset="100%" stop-color="#1D1915"/>
+                </linearGradient>
+              </defs>
+              <rect x="52" y="0" width="16" height="8" rx="3" fill="#C49456"/>
+              <path d="M52 7 L68 7 L112 36 C114 38, 111 40, 108 40 L12 40 C9 40, 6 38, 8 36 Z" fill="url(#rackLampGrad)" stroke="#8A6E4B" stroke-width="1"/>
+              <ellipse cx="60" cy="39" rx="48" ry="4" fill="#FFF0C4" opacity="0.95"/>
+            </svg>
+            <span class="mt-0.5 text-[10px] font-medium text-amber-300/80 opacity-0 group-hover:opacity-100 transition">Tap lamp for random spotlight</span>
+          </button>
+        </div>
+        <!-- Soft Golden Light Cone Illuminating the Central Outfit -->
+        <div class="pointer-events-none absolute top-11 left-1/2 -translate-x-1/2 w-[380px] sm:w-[580px] h-[360px] lamp-cone z-0"></div>
+        <div class="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 w-[420px] sm:w-[620px] h-16 spotlight-floor z-0"></div>
+        <!-- Left & Right Wall Anchor Pins -->
+        <div class="hidden sm:flex absolute left-2 top-[52px] z-20 flex-col items-center pointer-events-none">
+          <div class="w-4 h-4 rounded-full bg-stone-800 border-2 border-amber-700/70 shadow-md"></div>
+        </div>
+        <div class="hidden sm:flex absolute right-2 top-[52px] z-20 flex-col items-center pointer-events-none">
+          <div class="w-4 h-4 rounded-full bg-stone-800 border-2 border-amber-700/70 shadow-md"></div>
+        </div>
+
+        <!-- Scroll Arrows -->
+        <button id="rackLeftBtn" aria-label="Scroll clothesline left" class="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-stone-900/95 border border-line shadow-md items-center justify-center text-ink hover:bg-amber-500 hover:text-stone-950 transition">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+        <button id="rackRightBtn" aria-label="Scroll clothesline right" class="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 rounded-full bg-stone-900/95 border border-line shadow-md items-center justify-center text-ink hover:bg-amber-500 hover:text-stone-950 transition">
+          <i data-lucide="chevron-right" class="w-5 h-5"></i>
+        </button>
+
+        <!-- Continuous Horizontal Twine Line going all the way across -->
+        <div class="relative w-full">
+          <div id="clotheslineScroll" class="overflow-x-auto no-scrollbar pb-6 pt-3 px-6 sm:px-14">
+            <div id="clotheslineTrack" class="relative inline-flex items-start gap-10 sm:gap-14 min-w-full">
+              <!-- Continuous taut string rendered behind hooks -->
+              <div class="twine-line absolute left-0 right-0 top-[46px] z-0 pointer-events-none rounded-full"></div>
+              <!-- Outfit hanger clusters injected here by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Empty Filter State -->
+      <div id="rackEmptyFilter" class="hidden max-w-xl mx-auto px-4 py-10 text-center">
+        <div class="bg-surface rounded-2xl border border-line p-6 space-y-2">
+          <p class="text-sm font-semibold text-ink">No outfits match this filter</p>
+          <p class="text-xs text-muted">Try switching to <strong>All Outfits</strong> or adding more articles to your wardrobe.</p>
+          <button id="resetRackFilterBtn" class="mt-2 px-4 py-2 rounded-xl bg-amber-500 text-stone-950 font-semibold text-xs font-medium">Show All Outfits</button>
+        </div>
+      </div>
+
+      <!-- ===== SELECTED OUTFIT INSPECTOR STRIP ===== -->
+      <div id="inspectorPanel" class="max-w-5xl mx-auto px-4 sm:px-6 mt-2">
+        <div class="bg-surface rounded-3xl border border-line card-shadow p-5 sm:p-6">
+          <div class="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="inspRank" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-200 text-[11px] font-semibold">#1 Ranked</span>
+                <span id="inspHarmony" class="px-2.5 py-0.5 rounded-full bg-stone-800/90 text-stone-200 text-[11px] font-medium">Harmony</span>
+                <span id="inspTrendTag" class="px-2.5 py-0.5 rounded-full bg-emerald-950/40 text-emerald-300 border border-emerald-700/40 text-[11px] font-medium">2026 Trend</span>
+              </div>
+              <h2 id="inspTitle" class="text-lg sm:text-xl font-bold text-ink tracking-tight">Outfit Title</h2>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <div class="text-right">
+                <span class="block text-[10px] uppercase tracking-wider text-muted font-semibold">Match Score</span>
+                <div class="flex items-baseline justify-end gap-0.5">
+                  <span id="inspScore" class="text-2xl font-bold text-ink tabular-nums">0</span>
+                  <span class="text-xs text-muted">/100</span>
+                </div>
+              </div>
+              <button id="inspSaveBtn" class="px-4 py-2.5 rounded-xl bg-stone-800/90 hover:bg-amber-500 hover:text-stone-950 text-ink text-xs font-semibold transition inline-flex items-center gap-1.5">
+                <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                <span>Save</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-5 pt-4 items-center">
+            <!-- Breakdown Bars -->
+            <div class="md:col-span-5 space-y-2.5 text-xs">
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-muted">Color Theory Harmony</span><span id="inspBarColorVal" class="font-semibold text-ink tabular-nums">0%</span></div>
+                <div class="h-1.5 bg-stone-800 rounded-full overflow-hidden"><div id="inspBarColor" class="h-full bg-amber-600 rounded-full transition-all duration-300" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-muted">2026 Fashion Trend Score</span><span id="inspBarTrendVal" class="font-semibold text-ink tabular-nums">0%</span></div>
+                <div class="h-1.5 bg-stone-800 rounded-full overflow-hidden"><div id="inspBarTrend" class="h-full bg-emerald-600 rounded-full transition-all duration-300" style="width:0%"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1"><span class="text-muted">Formality &amp; Season Balance</span><span id="inspBarFitVal" class="font-semibold text-ink tabular-nums">0%</span></div>
+                <div class="h-1.5 bg-stone-800 rounded-full overflow-hidden"><div id="inspBarFit" class="h-full bg-stone-800 rounded-full transition-all duration-300" style="width:0%"></div></div>
+              </div>
+              <div id="inspPersonalRow" class="hidden">
+                <div class="flex justify-between mb-1"><span class="text-muted">Your Skin &amp; Hair Match</span><span id="inspBarPersonalVal" class="font-semibold text-amber-300 tabular-nums">0%</span></div>
+                <div class="h-1.5 bg-stone-800 rounded-full overflow-hidden"><div id="inspBarPersonal" class="h-full bg-amber-950/400 rounded-full transition-all duration-300" style="width:0%"></div></div>
+              </div>
+            </div>
+
+            <!-- Rationale + Palette Swatches -->
+            <div class="md:col-span-7 space-y-2.5">
+              <div id="inspSwatches" class="flex flex-wrap items-center gap-1.5"></div>
+              <p id="inspRationale" class="text-xs sm:text-sm text-muted leading-relaxed"></p>
+              <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-stone-400">
+                <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5"></i>
+                <span>Tap any outfit hanging along the string to inspect its Color Theory &amp; 2026 Trend breakdown.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- =================================================================
+         YOU / PERSONAL ANALYSIS VIEW (HAIR, SKIN, MEASUREMENTS & AUDIT)
+         ================================================================= -->
+    <section id="view-profile" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-16 space-y-6 animate-fade-up">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-ink">Personal Color &amp; Fit Profile</h1>
+          <p class="text-xs sm:text-sm text-muted">Analyze your hair, skin, and measurements locally in your browser to get tailored color recommendations and closet declutter suggestions.</p>
+        </div>
+        <button id="openAuditJumpBtn" class="px-3.5 py-2 rounded-xl bg-amber-950/40 border border-amber-700/50 text-amber-200 text-xs font-semibold hover:bg-amber-100 transition inline-flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span id="auditJumpLabel">Color Audit Ready</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Card A: Hair & Skin Color Analyzer -->
+        <div class="lg:col-span-6 bg-surface rounded-3xl border border-line card-shadow p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-amber-950/40 text-accent flex items-center justify-center"><i data-lucide="palette" class="w-4 h-4"></i></div>
+              <div>
+                <h2 class="text-sm font-semibold text-ink">Hair &amp; Skin Analysis</h2>
+                <p class="text-[11px] text-muted">Processed privately on your device</p>
+              </div>
+            </div>
+            <button id="uploadSelfieBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 font-semibold text-xs font-medium hover:bg-stone-800 transition inline-flex items-center gap-1.5">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i>
+              <span>Upload Photo</span>
+            </button>
+          </div>
+
+          <!-- Interactive Portrait Canvas -->
+          <div id="selfieCanvasWrap" class="hidden space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="inline-flex p-0.5 rounded-xl bg-wall border border-line text-xs">
+                <button id="pickModeSkin" class="px-3 py-1 rounded-lg font-medium bg-amber-500 text-stone-950 font-semibold transition">Tap Skin</button>
+                <button id="pickModeHair" class="px-3 py-1 rounded-lg font-medium text-muted hover:text-ink transition">Tap Hair</button>
+              </div>
+              <span class="text-[11px] text-muted">Tap directly on the photo to sample</span>
+            </div>
+            <div class="relative rounded-2xl overflow-hidden border border-line bg-wall flex items-center justify-center">
+              <canvas id="selfieCanvas" class="max-w-full max-h-[280px] cursor-crosshair block"></canvas>
+            </div>
+          </div>
+
+          <!-- Swatch Controls (always usable even without a photo) -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-2xl bg-wall/70 border border-line p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-ink">Skin Tone</span>
+                <input id="skinColorInput" type="color" value="#C68652" class="w-7 h-7 rounded-lg border border-line cursor-pointer p-0.5 bg-surface" />
+              </div>
+              <div id="skinSummary" class="text-xs text-muted leading-snug">—</div>
+            </div>
+            <div class="rounded-2xl bg-wall/70 border border-line p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-semibold text-ink">Hair Color</span>
+                <input id="hairColorInput" type="color" value="#2C1E18" class="w-7 h-7 rounded-lg border border-line cursor-pointer p-0.5 bg-surface" />
+              </div>
+              <div id="hairSummary" class="text-xs text-muted leading-snug">—</div>
+            </div>
+          </div>
+
+          <!-- Detected Personal Color Season Banner -->
+          <div class="rounded-2xl bg-amber-950/35 border border-amber-700/40 p-4 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-amber-200">Your Personal Color Season</span>
+              <span id="contrastBadge" class="px-2 py-0.5 rounded-full bg-surface border border-amber-700/50 text-[10px] font-semibold text-amber-100">Medium Contrast</span>
+            </div>
+            <div id="seasonTitle" class="text-base font-bold text-ink">Warm Autumn</div>
+            <p id="seasonDesc" class="text-xs text-amber-100/85 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- Card B: Body Measurements & Proportions -->
+        <div class="lg:col-span-6 bg-surface rounded-3xl border border-line card-shadow p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-stone-800/90 text-ink flex items-center justify-center"><i data-lucide="ruler" class="w-4 h-4"></i></div>
+              <div>
+                <h2 class="text-sm font-semibold text-ink">Measurements &amp; Fit</h2>
+                <p class="text-[11px] text-muted">Proportional silhouette guidance</p>
+              </div>
+            </div>
+            <div class="inline-flex p-0.5 rounded-xl bg-wall border border-line text-[11px] font-medium">
+              <button id="unitCmBtn" class="px-2.5 py-1 rounded-lg bg-amber-500 text-stone-950 font-semibold transition">cm</button>
+              <button id="unitInBtn" class="px-2.5 py-1 rounded-lg text-muted hover:text-ink transition">in</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div>
+              <label for="mHeight" class="block text-[11px] font-medium text-muted mb-1">Height (<span class="m-unit">cm</span>)</label>
+              <input id="mHeight" type="number" step="0.5" min="1" class="w-full rounded-xl border border-line bg-wall/50 px-3 py-2 text-sm text-ink focus:outline-none focus:border-ink tabular-nums" placeholder="172" />
+            </div>
+            <div>
+              <label for="mShoulders" class="block text-[11px] font-medium text-muted mb-1">Shoulders (<span class="m-unit">cm</span>)</label>
+              <input id="mShoulders" type="number" step="0.5" min="1" class="w-full rounded-xl border border-line bg-wall/50 px-3 py-2 text-sm text-ink focus:outline-none focus:border-ink tabular-nums" placeholder="108" />
+            </div>
+            <div>
+              <label for="mChest" class="block text-[11px] font-medium text-muted mb-1">Chest/Bust (<span class="m-unit">cm</span>)</label>
+              <input id="mChest" type="number" step="0.5" min="1" class="w-full rounded-xl border border-line bg-wall/50 px-3 py-2 text-sm text-ink focus:outline-none focus:border-ink tabular-nums" placeholder="96" />
+            </div>
+            <div>
+              <label for="mWaist" class="block text-[11px] font-medium text-muted mb-1">Waist (<span class="m-unit">cm</span>)</label>
+              <input id="mWaist" type="number" step="0.5" min="1" class="w-full rounded-xl border border-line bg-wall/50 px-3 py-2 text-sm text-ink focus:outline-none focus:border-ink tabular-nums" placeholder="78" />
+            </div>
+            <div>
+              <label for="mHips" class="block text-[11px] font-medium text-muted mb-1">Hips (<span class="m-unit">cm</span>)</label>
+              <input id="mHips" type="number" step="0.5" min="1" class="w-full rounded-xl border border-line bg-wall/50 px-3 py-2 text-sm text-ink focus:outline-none focus:border-ink tabular-nums" placeholder="96" />
+            </div>
+            <div class="flex items-end">
+              <button id="calcFitBtn" class="w-full py-2 px-3 rounded-xl bg-amber-500 text-stone-950 font-semibold text-xs font-semibold hover:bg-stone-800 transition">Calculate Fit</button>
+            </div>
+          </div>
+
+          <div id="fitResultBox" class="rounded-2xl bg-wall/70 border border-line p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <span class="text-[10px] font-semibold uppercase tracking-wider text-muted">Proportion Profile</span>
+              <span id="fitRatiosText" class="text-[11px] font-medium text-stone-300 tabular-nums">—</span>
+            </div>
+            <div id="fitShapeTitle" class="text-base font-bold text-ink">Enter measurements to analyze</div>
+            <p id="fitShapeTips" class="text-xs text-muted leading-relaxed">Add your shoulders, chest, waist, and hips to see tailored silhouette advice for your outfits.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card C: Color Theory Closet Audit (Add New Colors & Suggest Removal) -->
+      <div id="closetAuditSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Suggest New Colors to Add -->
+        <div class="lg:col-span-6 bg-surface rounded-3xl border border-line card-shadow p-5 sm:p-6 space-y-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-xl bg-emerald-950/40 text-emerald-400 flex items-center justify-center"><i data-lucide="plus-circle" class="w-4 h-4"></i></div>
+            <div>
+              <h2 class="text-sm font-semibold text-ink">Suggested New Colors to Add</h2>
+              <p class="text-[11px] text-muted">High-harmony shades missing from your closet for your skin &amp; hair</p>
+            </div>
+          </div>
+          <div id="suggestedColorsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- Suggest Clothes to Remove / Declutter -->
+        <div class="lg:col-span-6 bg-surface rounded-3xl border border-line card-shadow p-5 sm:p-6 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-red-950/40 text-red-400 flex items-center justify-center"><i data-lucide="trash-2" class="w-4 h-4"></i></div>
+              <div>
+                <h2 class="text-sm font-semibold text-ink">Suggested Removals</h2>
+                <p class="text-[11px] text-muted">Garments that clash with your undertone or contrast level</p>
+              </div>
+            </div>
+            <span id="removalCountBadge" class="px-2 py-0.5 rounded-full bg-stone-800/90 text-stone-200 text-[11px] font-semibold">0</span>
+          </div>
+          <div id="removalSuggestionsList" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================
+         WARDROBE VIEW (ALL UPLOADED ARTICLES + ADD NEW)
+         ================================================================= -->
+    <section id="view-wardrobe" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-16 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-lg font-bold text-ink">Your Uploaded Wardrobe</h1>
+          <p class="text-xs text-muted">Tap any article to tweak its category, color swatch, or style. Adding new pieces automatically re-builds your outfit line.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="wardrobeAddBtn" class="px-4 py-2 rounded-xl bg-amber-500 text-stone-950 font-semibold text-xs font-medium hover:bg-stone-800 transition inline-flex items-center gap-1.5">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add New Article
+          </button>
+          <button id="reuploadAllBtn" class="px-3 py-2 rounded-xl bg-surface border border-line hover:border-red-300 text-xs font-medium text-red-400 transition">Start Over</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="wardrobeFilterBar">
+        <button data-cat="All" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-amber-500 text-stone-950 font-semibold transition">All</button>
+        <button data-cat="Top" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Tops</button>
+        <button data-cat="Bottom" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Bottoms</button>
+        <button data-cat="Outerwear" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Outerwear</button>
+        <button data-cat="Shoes" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Shoes</button>
+        <button data-cat="Accessory" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Accessories</button>
+      </div>
+
+      <div id="wardrobeGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+    </section>
+
+    <!-- =================================================================
+         LOOKBOOK VIEW (SAVED OUTFITS)
+         ================================================================= -->
+    <section id="view-lookbook" class="hidden max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-16 space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 class="text-lg font-bold text-ink">Saved Outfits</h1>
+          <p class="text-xs text-muted">Favorite hanger combinations saved from your clothesline.</p>
+        </div>
+        <button id="clearSavedBtn" class="hidden text-xs font-medium text-red-400 hover:underline">Clear All</button>
+      </div>
+
+      <div id="savedEmpty" class="bg-surface rounded-2xl border border-line p-10 text-center space-y-2">
+        <div class="w-11 h-11 mx-auto rounded-2xl bg-stone-800/90 flex items-center justify-center text-stone-400">
+          <i data-lucide="bookmark" class="w-5 h-5"></i>
+        </div>
+        <h3 class="font-semibold text-sm text-ink">No saved outfits yet</h3>
+        <p class="text-xs text-muted">Click any outfit on your clothesline and press <strong>Save</strong> to keep it here.</p>
+      </div>
+
+      <div id="savedGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+  </main>
+
+  <!-- Edit Article Modal -->
+  <div id="editModal" class="fixed inset-0 z-50 hidden bg-ink/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-surface rounded-2xl border border-line shadow-xl w-full max-w-md overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 border-b border-line flex items-center justify-between">
+        <h3 class="font-semibold text-sm text-ink">Edit Article</h3>
+        <button id="closeEditModal" class="text-muted hover:text-ink p-1 rounded-lg"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="flex items-center gap-4">
+          <div id="editPreview" class="w-24 h-24 rounded-xl bg-wall border border-line overflow-hidden flex items-center justify-center shrink-0"></div>
+          <div class="flex-1 space-y-2">
+            <label for="editName" class="block text-xs font-medium text-muted">Name</label>
+            <input id="editName" type="text" class="w-full rounded-xl border border-line px-3 py-2 text-sm text-ink focus:outline-none focus:border-ink" />
+            <div class="flex items-center gap-2 pt-0.5">
+              <input id="editColor" type="color" class="w-8 h-8 rounded-lg border border-line cursor-pointer p-0.5 bg-surface" />
+              <span id="editColorText" class="text-xs font-medium text-ink">Color</span>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label for="editCat" class="block text-[11px] font-medium text-muted mb-1">Category</label>
+            <select id="editCat" class="w-full rounded-xl border border-line px-2 py-2 text-xs text-ink bg-wall/50 focus:outline-none focus:border-ink">
+              <option value="Top">Top</option>
+              <option value="Bottom">Bottom</option>
+              <option value="Outerwear">Outerwear</option>
+              <option value="Shoes">Shoes</option>
+              <option value="Accessory">Accessory</option>
+            </select>
+          </div>
+          <div>
+            <label for="editStyle" class="block text-[11px] font-medium text-muted mb-1">Style</label>
+            <select id="editStyle" class="w-full rounded-xl border border-line px-2 py-2 text-xs text-ink bg-wall/50 focus:outline-none focus:border-ink">
+              <option value="Casual">Casual</option>
+              <option value="Smart Casual">Smart Casual</option>
+              <option value="Formal">Formal</option>
+              <option value="Sporty">Sporty</option>
+              <option value="Streetwear">Streetwear</option>
+            </select>
+          </div>
+          <div>
+            <label for="editSeason" class="block text-[11px] font-medium text-muted mb-1">Season</label>
+            <select id="editSeason" class="w-full rounded-xl border border-line px-2 py-2 text-xs text-ink bg-wall/50 focus:outline-none focus:border-ink">
+              <option value="All-Season">All-Season</option>
+              <option value="Summer">Summer</option>
+              <option value="Winter">Winter</option>
+              <option value="Spring/Fall">Spring/Fall</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-wall/60 border-t border-line flex items-center justify-between">
+        <button id="deleteArticleBtn" class="px-3 py-2 rounded-xl text-xs font-medium text-red-400 hover:bg-red-950/40 transition">Delete</button>
+        <div class="flex items-center gap-2">
+          <button id="cancelEditBtn" class="px-3 py-2 rounded-xl text-xs font-medium text-muted hover:text-ink transition">Cancel</button>
+          <button id="saveArticleBtn" class="px-4 py-2 rounded-xl bg-amber-500 text-stone-950 font-semibold text-xs font-medium hover:bg-stone-800 transition">Save &amp; Update Line</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Floating Bottom Closet Icon Button (Shows All Hangers) -->
+  <button id="floatingClosetBtn" type="button" title="Open Closet (All Hangers)" aria-label="Open Closet" class="fixed bottom-3 right-3 z-40 w-13 h-13 w-[52px] h-[52px] rounded-full bg-surface/95 border border-amber-500/50 text-amber-400 shadow-[0_8px_26px_rgba(0,0,0,0.75)] hover:border-amber-400 hover:bg-stone-900 transition backdrop-blur-md active:scale-95 flex items-center justify-center">
+    <i data-lucide="door-open" class="w-5 h-5"></i>
+    <span id="closetFloatCount" class="absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-amber-500 text-stone-950 text-[10px] font-bold flex items-center justify-center tabular-nums shadow">0</span>
+  </button>
+
+  <!-- Full Closet Drawer Modal (All Clothes Hanging on Realistic Hangers) -->
+  <div id="closetModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-surface border border-line rounded-t-3xl sm:rounded-3xl shadow-2xl w-full max-w-5xl max-h-[86vh] flex flex-col overflow-hidden animate-fade-up">
+      <div class="px-5 py-4 border-b border-line flex items-center justify-between gap-3 bg-stone-950/60">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center">
+            <i data-lucide="door-open" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-ink">Your Closet Rack</h2>
+            <p class="text-[11px] text-muted"><span id="closetModalTotal">0</span> articles hanging · Tap any hanger to edit</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="closetAddBtn" class="px-3 py-1.5 rounded-xl bg-amber-500 text-stone-950 text-xs font-semibold hover:bg-amber-400 transition inline-flex items-center gap-1">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add
+          </button>
+          <button id="closeClosetModal" class="p-2 rounded-xl text-muted hover:text-ink hover:bg-stone-800 transition">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      <div id="closetRackBody" class="flex-1 overflow-y-auto p-5 sm:p-6 space-y-8 bg-wall/70"></div>
+    </div>
+  </div>
+
+
+  <!-- Inbuilt Camera Garment Scanner Modal -->
+  <div id="scannerModal" class="fixed inset-0 z-50 hidden bg-black/95 flex flex-col justify-between animate-fade-up">
+    <!-- Top Scanner Header -->
+    <div class="px-4 sm:px-6 py-4 flex items-center justify-between gap-3 bg-gradient-to-b from-black/90 to-transparent">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
+          <i data-lucide="scan" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-ink leading-tight">Garment Scanner</h2>
+          <p id="scannerStatusText" class="text-[11px] text-amber-300/90">Ready to scan · Select a category below</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="scannerFlipBtn" type="button" title="Switch camera" class="p-2 rounded-xl bg-stone-900/90 border border-stone-700 text-stone-200 hover:border-amber-400 transition">
+          <i data-lucide="switch-camera" class="w-4 h-4"></i>
+        </button>
+        <button id="closeScannerBtn" type="button" title="Close scanner" class="p-2 rounded-xl bg-stone-900/90 border border-stone-700 text-stone-200 hover:border-amber-400 transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Center Live Camera Viewfinder -->
+    <div class="relative flex-1 flex items-center justify-center px-4 overflow-hidden min-h-0">
+      <div class="relative w-full max-w-md h-full max-h-[60vh] rounded-3xl overflow-hidden bg-stone-950 border border-stone-800 shadow-2xl flex items-center justify-center">
+        <video id="scannerVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+        <canvas id="scannerCaptureCanvas" class="hidden"></canvas>
+
+        <!-- Garment Framing Reticle Overlay -->
+        <div id="scannerReticle" class="pointer-events-none absolute inset-6 sm:inset-8">
+          <div class="absolute top-0 left-0 w-7 h-7 border-t-2 border-l-2 border-amber-400 rounded-tl-xl"></div>
+          <div class="absolute top-0 right-0 w-7 h-7 border-t-2 border-r-2 border-amber-400 rounded-tr-xl"></div>
+          <div class="absolute bottom-0 left-0 w-7 h-7 border-b-2 border-l-2 border-amber-400 rounded-bl-xl"></div>
+          <div class="absolute bottom-0 right-0 w-7 h-7 border-b-2 border-r-2 border-amber-400 rounded-br-xl"></div>
+          <div class="scan-bar absolute inset-x-2 top-0 h-0.5 bg-amber-400/75 shadow-[0_0_12px_rgba(251,191,36,0.9)]"></div>
+        </div>
+
+        <!-- Live Selected Category Badge inside Viewfinder -->
+        <div class="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/70 border border-amber-500/40 text-[11px] font-semibold text-amber-300 backdrop-blur-sm">
+          Scanning: <span id="scannerActiveCatLabel">Tops</span>
+        </div>
+
+        <!-- Flash Overlay on Capture -->
+        <div id="scannerFlash" class="pointer-events-none absolute inset-0 bg-amber-100 opacity-0 transition-opacity duration-150"></div>
+
+        <!-- Camera Unavailable / Permission Fallback -->
+        <div id="scannerFallback" class="hidden absolute inset-0 bg-stone-950/95 flex flex-col items-center justify-center text-center p-6 space-y-3">
+          <div class="w-12 h-12 rounded-2xl bg-stone-900 border border-stone-700 text-amber-400 flex items-center justify-center">
+            <i data-lucide="camera-off" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <p class="text-sm font-semibold text-ink">Camera unavailable</p>
+            <p id="scannerFallbackMsg" class="text-xs text-muted mt-1 max-w-xs">Allow camera access in your browser, or upload photos directly from your gallery instead.</p>
+          </div>
+          <button id="scannerFallbackUploadBtn" type="button" class="px-4 py-2 rounded-xl bg-amber-500 text-stone-950 text-xs font-semibold hover:bg-amber-400 transition inline-flex items-center gap-1.5">
+            <i data-lucide="image-plus" class="w-4 h-4"></i>
+            <span>Upload Photos Instead</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Controls: Category Options + Captured Strip + Shutter -->
+    <div class="px-4 sm:px-6 pt-3 pb-6 bg-gradient-to-t from-black via-black/95 to-transparent space-y-3.5 max-w-xl w-full mx-auto">
+
+      <!-- Category Options: Tops, Bottoms, Outerwear, Accessories -->
+      <div id="scannerCatBar" class="grid grid-cols-4 gap-2">
+        <button data-scan-cat="Top" data-scan-label="Tops" type="button" class="scan-cat-btn py-2 px-1 rounded-xl text-xs font-semibold bg-amber-500 text-stone-950 border border-amber-400 transition">Tops</button>
+        <button data-scan-cat="Bottom" data-scan-label="Bottoms" type="button" class="scan-cat-btn py-2 px-1 rounded-xl text-xs font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Bottoms</button>
+        <button data-scan-cat="Outerwear" data-scan-label="Outerwear" type="button" class="scan-cat-btn py-2 px-1 rounded-xl text-xs font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Outerwear</button>
+        <button data-scan-cat="Accessory" data-scan-label="Accessories" type="button" class="scan-cat-btn py-2 px-1 rounded-xl text-xs font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Accessories</button>
+      </div>
+
+      <!-- Recently Captured Mini Strip -->
+      <div id="scannerStripWrap" class="hidden flex items-center gap-2 overflow-x-auto no-scrollbar py-1"></div>
+
+      <!-- Action Row: Gallery | Shutter | Done & Hang -->
+      <div class="flex items-center justify-between gap-4 pt-1">
+        <button id="scannerGalleryBtn" type="button" class="flex flex-col items-center gap-1 text-stone-300 hover:text-amber-300 transition w-16">
+          <div class="w-11 h-11 rounded-2xl bg-stone-900 border border-stone-700 flex items-center justify-center">
+            <i data-lucide="image-plus" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[10px] font-medium">Gallery</span>
+        </button>
+
+        <button id="scannerShutterBtn" type="button" aria-label="Capture garment" class="w-[72px] h-[72px] rounded-full border-4 border-amber-400/90 bg-stone-900 flex items-center justify-center shadow-[0_0_28px_rgba(245,158,11,0.35)] hover:scale-105 active:scale-95 transition">
+          <div class="w-12 h-12 rounded-full bg-amber-500"></div>
+        </button>
+
+        <button id="scannerDoneBtn" type="button" class="flex flex-col items-center gap-1 text-stone-300 hover:text-amber-300 transition w-16 disabled:opacity-35" disabled>
+          <div class="relative w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-500/50 text-amber-300 flex items-center justify-center">
+            <i data-lucide="check" class="w-5 h-5"></i>
+            <span id="scannerDoneBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-stone-950 text-[10px] font-bold flex items-center justify-center">0</span>
+          </div>
+          <span class="text-[10px] font-medium">Hang</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Bottom Pull-Up Tab: "MISSING" -->
+  <div id="missingPullTabWrap" class="fixed bottom-0 left-1/2 -translate-x-1/2 z-40">
+    <button id="missingPullTab" type="button" aria-label="Pull up Missing clothes recommendations" class="touch-none group flex items-center gap-2 px-5 pt-2 pb-2.5 rounded-t-2xl bg-stone-900/95 border-t border-x border-amber-500/45 text-amber-200 shadow-[0_-6px_26px_rgba(0,0,0,0.65)] hover:bg-stone-800 hover:border-amber-400 transition backdrop-blur-md">
+      <i data-lucide="chevron-up" class="w-4 h-4 text-amber-400 group-hover:-translate-y-0.5 transition-transform"></i>
+      <span class="text-[11px] font-bold tracking-[0.2em] uppercase">Missing</span>
+      <span id="missingTabBadge" class="px-1.5 py-0.5 rounded-full bg-red-600 text-stone-100 text-[10px] font-bold tabular-nums leading-none">0</span>
+    </button>
+  </div>
+
+  <!-- Second Screen: Pull-Up "MISSING" Poster Recommendations Sheet -->
+  <div id="missingSheet" class="fixed inset-0 z-50 bg-[#0D0C0A]/98 backdrop-blur-md flex flex-col overflow-hidden" aria-hidden="true">
+    <!-- Top Drag-Down Handle & Header -->
+    <div id="missingSheetHandle" class="touch-none shrink-0 px-4 sm:px-6 pt-3 pb-4 border-b border-line bg-stone-950/75 flex flex-col items-center gap-3 cursor-grab active:cursor-grabbing">
+      <div class="w-12 h-1.5 rounded-full bg-stone-600/80"></div>
+      <div class="w-full max-w-6xl flex items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-red-700/90 text-stone-100 text-[10px] font-bold tracking-[0.16em] uppercase">Wanted List</span>
+            <span id="missingSheetSeasonTag" class="text-[11px] font-medium text-amber-300/90">Tailored to your palette</span>
+          </div>
+          <h2 class="text-lg sm:text-2xl font-bold text-ink tracking-tight mt-0.5">Missing From Your Closet</h2>
+        </div>
+        <button id="closeMissingSheetBtn" type="button" class="px-3.5 py-2 rounded-xl bg-stone-900 border border-line text-xs font-medium text-stone-200 hover:border-amber-400 hover:text-ink transition inline-flex items-center gap-1.5">
+          <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          <span>Close</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrollable Grid of Vintage "MISSING" Posters -->
+    <div class="flex-1 overflow-y-auto px-4 sm:px-6 py-7">
+      <div class="max-w-6xl mx-auto space-y-5">
+        <p class="text-xs sm:text-sm text-muted max-w-2xl">
+          The algorithm compared your uploaded wardrobe, color theory gaps, 2026 trends, and your personal hair &amp; skin profile. Tap any <strong class="text-amber-300">MISSING</strong> poster to find and buy it on Amazon.
+        </p>
+        <div id="missingPostersGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 pb-10"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-amber-500 text-stone-950 font-semibold text-xs font-medium shadow-lg animate-fade-up">
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    /* ============================================================
+       COLOR THEORY + 2026 FASHION TREND INTELLIGENCE
+       ============================================================ */
+    function hexToRgb(hex) {
+      const c = (hex || '#808080').replace('#', '');
+      const n = parseInt(c.length === 3 ? c.split('').map(x => x + x).join('') : c, 16);
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    }
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+    }
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+        else if (max === g) h = (b - r) / d + 2;
+        else h = (r - g) / d + 4;
+        h *= 60;
+      }
+      return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+    }
+    function hueDiff(h1, h2) {
+      const d = Math.abs(h1 - h2) % 360;
+      return d > 180 ? 360 - d : d;
+    }
+
+    function getUndertone(hsl) {
+      if (hsl.s <= 14 || hsl.l <= 14 || hsl.l >= 90) return 'Neutral';
+      if ((hsl.h >= 0 && hsl.h <= 65) || hsl.h >= 330) return 'Warm';
+      if (hsl.h >= 165 && hsl.h <= 290) return 'Cool';
+      return 'Balanced';
+    }
+
+    function isNeutralHsl(hsl) {
+      if (hsl.s <= 18) return true;
+      if (hsl.l <= 16 || hsl.l >= 87) return true;
+      if (hsl.h >= 205 && hsl.h <= 238 && hsl.l <= 28 && hsl.s <= 58) return true; // navy / dark-wash
+      if (hsl.h >= 24 && hsl.h <= 50 && hsl.s <= 40 && hsl.l >= 66) return true;  // beige / cream
+      if (hsl.h >= 15 && hsl.h <= 42 && hsl.l <= 35 && hsl.s <= 55) return true;  // cocoa / espresso
+      return false;
+    }
+
+    function describeColor(hex) {
+      const hsl = rgbToHsl(...Object.values(hexToRgb(hex)));
+      if (hsl.l >= 89) return 'Cloud White';
+      if (hsl.l <= 14) return 'Obsidian';
+      if (hsl.s <= 12) return hsl.l > 60 ? 'Mist Gray' : hsl.l > 35 ? 'Slate Gray' : 'Charcoal';
+      if (hsl.h >= 44 && hsl.h <= 62 && hsl.l >= 74 && hsl.s >= 22) return 'Butter Yellow';
+      if (hsl.h >= 24 && hsl.h <= 48 && hsl.s <= 40 && hsl.l >= 68) return 'Sand Beige';
+      if (hsl.h >= 16 && hsl.h <= 40 && hsl.l <= 36 && hsl.s <= 58) return 'Cocoa Brown';
+      if (hsl.h >= 10 && hsl.h <= 28 && hsl.l >= 34 && hsl.l <= 54 && hsl.s >= 45) return 'Burnt Sienna';
+      if (hsl.h >= 205 && hsl.h <= 238 && hsl.l <= 29) return 'Navy';
+      const h = hsl.h;
+      if (h < 16 || h >= 345) return hsl.l < 36 ? 'Burgundy' : 'Lava Red';
+      if (h < 42) return 'Mandarin';
+      if (h < 68) return 'Acacia Gold';
+      if (h < 155) return hsl.s < 38 ? 'Sage Green' : 'Emerald';
+      if (h < 198) return 'Alexandrite Teal';
+      if (h < 255) return 'Blue Aura';
+      if (h < 296) return 'Burnished Lilac';
+      return 'Dusty Rose';
+    }
+
+    // Detects which 2026 Pantone / Coloro / Runway palette an item resonates with
+    function detect2026ItemTrend(hex) {
+      const hsl = rgbToHsl(...Object.values(hexToRgb(hex)));
+      if (hsl.l >= 86 && hsl.s <= 20) return { key: 'Cloud Dancer', label: 'Cloud Dancer Base' };
+      if (hsl.h >= 165 && hsl.h <= 202 && hsl.s >= 26) return { key: 'Transformative Teal', label: 'Transformative Teal' };
+      if (hsl.h >= 44 && hsl.h <= 64 && hsl.l >= 70) return { key: 'Butter Yellow', label: 'Butter Yellow Neutral' };
+      if ((hsl.h >= 10 && hsl.h <= 42 && hsl.l <= 56 && hsl.s >= 20) || (hsl.h >= 80 && hsl.h <= 145 && hsl.s <= 36)) {
+        return { key: 'Earthy Minimal', label: 'Earthy Minimalism' };
+      }
+      if ((hsl.h <= 18 || hsl.h >= 344) && hsl.s >= 50 && hsl.l >= 30 && hsl.l <= 62) {
+        return { key: 'Trend Pop', label: 'Lava Falls Pop' };
+      }
+      if (hsl.h >= 255 && hsl.h <= 305 && hsl.s >= 20 && hsl.l >= 38) {
+        return { key: 'Trend Pop', label: 'Burnished Lilac' };
+      }
+      if (hsl.h >= 205 && hsl.h <= 240 && hsl.l <= 34) {
+        return { key: 'Monochrome', label: 'Dark-Wash / Evening' };
+      }
+      if (hsl.s <= 18) return { key: 'Monochrome', label: '90s Minimalist' };
+      return { key: 'Classic', label: 'Timeless Accent' };
+    }
+
+    // Extract dominant garment color from image center
+    function extractDominantColor(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const size = 96;
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, size, size);
+          const pixels = ctx.getImageData(0, 0, size, size).data;
+          const buckets = new Map();
+          let fr = 0, fg = 0, fb = 0, fc = 0;
+          const start = Math.floor(size * 0.16);
+          const end = Math.floor(size * 0.84);
+          for (let y = start; y < end; y++) {
+            for (let x = start; x < end; x++) {
+              const i = (y * size + x) * 4;
+              const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2], a = pixels[i + 3];
+              if (a < 180) continue;
+              fr += r; fg += g; fb += b; fc++;
+              if (r > 243 && g > 243 && b > 243) continue;
+              const key = `${Math.round(r/24)*24},${Math.round(g/24)*24},${Math.round(b/24)*24}`;
+              const e = buckets.get(key) || { count: 0, r: 0, g: 0, b: 0 };
+              e.count++; e.r += r; e.g += g; e.b += b;
+              buckets.set(key, e);
+            }
+          }
+          let best = null;
+          for (const e of buckets.values()) if (!best || e.count > best.count) best = e;
+          if (best && best.count > 10) resolve(rgbToHex(best.r / best.count, best.g / best.count, best.b / best.count));
+          else if (fc > 0) resolve(rgbToHex(fr / fc, fg / fc, fb / fc));
+          else resolve('#78716C');
+        };
+        img.onerror = () => resolve('#78716C');
+        img.src = dataUrl;
+      });
+    }
+
+    function guessCategory(filename) {
+      const n = (filename || '').toLowerCase();
+      if (/shoe|sneaker|boot|loafer|heel|sandal|flat|trainer/.test(n)) return 'Shoes';
+      if (/pant|jean|trouser|chino|short|skirt|cargo|legging|jogger/.test(n)) return 'Bottom';
+      if (/jacket|coat|blazer|cardigan|hoodie|trench|parka|vest|outer/.test(n)) return 'Outerwear';
+      if (/bag|tote|watch|hat|cap|scarf|belt|glass|sunglass|jewel/.test(n)) return 'Accessory';
+      return 'Top';
+    }
+
+    /* ============================================================
+       SCORING ALGORITHM: COLOR THEORY + 2026 TRENDS + FIT
+       ============================================================ */
+    const FORMALITY_SCALE = { 'Sporty': 1, 'Streetwear': 2, 'Casual': 2.5, 'Smart Casual': 3.5, 'Formal': 5 };
+
+    function evaluateOutfit(items, targetFormality) {
+      const hsls = items.map(it => {
+        const hsl = rgbToHsl(...Object.values(hexToRgb(it.color)));
+        return { ...hsl, name: describeColor(it.color), trend: detect2026ItemTrend(it.color) };
+      });
+
+      const chromatic = hsls.filter(h => !isNeutralHsl(h));
+
+      // 1) Color Theory Score (60-30-10, Monochrome, Analogous, Complementary)
+      let colorScore = 88;
+      let harmonyLabel = 'Neutral + Accent';
+      if (chromatic.length === 0) {
+        const ls = hsls.map(h => h.l);
+        const span = Math.max(...ls) - Math.min(...ls);
+        colorScore = span >= 38 ? 96 : span >= 20 ? 86 : 70;
+        harmonyLabel = span >= 38 ? 'Crisp Monochrome' : 'Tonal Minimalism';
+      } else if (chromatic.length === 1) {
+        colorScore = 95;
+        harmonyLabel = `60-30-10 · ${chromatic[0].name} Pop`;
+      } else {
+        let pairs = [];
+        let labels = [];
+        for (let i = 0; i < chromatic.length; i++) {
+          for (let j = i + 1; j < chromatic.length; j++) {
+            const d = hueDiff(chromatic[i].h, chromatic[j].h);
+            const lDiff = Math.abs(chromatic[i].l - chromatic[j].l);
+            if (d <= 20) { pairs.push(lDiff >= 14 ? 93 : 78); labels.push('Monochromatic'); }
+            else if (d <= 58) { pairs.push(91); labels.push('Analogous'); }
+            else if (d >= 150) { pairs.push(94); labels.push('Complementary'); }
+            else if (d >= 106 && d <= 146) { pairs.push(81); labels.push('Split-Triadic'); }
+            else { pairs.push(56); labels.push('High Contrast'); }
+          }
+        }
+        colorScore = Math.round(pairs.reduce((a, b) => a + b, 0) / pairs.length);
+        harmonyLabel = labels.sort((a, b) => labels.filter(v => v === b).length - labels.filter(v => v === a).length)[0];
+      }
+
+      // 2) 2026 Fashion Trend Score
+      const trendKeys = hsls.map(h => h.trend.key);
+      let trendScore = 66;
+      let trendCategory = 'Monochrome';
+      let trendTag = '90s Minimalist';
+      let trendNote = 'Clean timeless pairing with restrained silhouette balance.';
+
+      const hasCloud = trendKeys.includes('Cloud Dancer');
+      const hasTeal = trendKeys.includes('Transformative Teal');
+      const hasEarth = trendKeys.includes('Earthy Minimal');
+      const hasButter = trendKeys.includes('Butter Yellow');
+      const hasPop = trendKeys.includes('Trend Pop');
+      const earthCount = trendKeys.filter(k => k === 'Earthy Minimal').length;
+
+      if (hasCloud && (hasTeal || hasPop || hasButter)) {
+        trendScore = 97;
+        trendCategory = hasPop ? 'Trend Pop' : 'Cloud Dancer';
+        trendTag = hasTeal ? 'Cloud Dancer + Teal' : hasButter ? 'Cloud Dancer + Butter' : 'Cloud Dancer + Pop';
+        trendNote = 'Pairs Pantone’s 2026 luminous off-white base (Cloud Dancer) with a hero 2026 statement accent.';
+      } else if (hasCloud && hasEarth) {
+        trendScore = 94;
+        trendCategory = 'Cloud Dancer';
+        trendTag = 'Cloud Dancer + Earth';
+        trendNote = 'Grounds airy 2026 Cloud Dancer whites with warm cocoa, sage, or sand tones for effortless quiet luxury.';
+      } else if (hasTeal && (hasEarth || chromatic.length <= 2)) {
+        trendScore = 93;
+        trendCategory = 'Trend Pop';
+        trendTag = 'Transformative Teal \'26';
+        trendNote = 'Features 2026’s standout Alexandrite/Transformative Teal palette anchored by balanced neutrals.';
+      } else if (earthCount >= 2 || (hasEarth && hasButter)) {
+        trendScore = 92;
+        trendCategory = 'Earthy Minimal';
+        trendTag = 'Earthy Quiet Luxury';
+        trendNote = 'Channels Fall/Winter 2026 grounding tones (espresso, sage, burnt sienna, camel) favored on current runways.';
+      } else if (hasPop && chromatic.length <= 2) {
+        trendScore = 89;
+        trendCategory = 'Trend Pop';
+        trendTag = '2026 Statement Pop';
+        trendNote = 'Uses a confident 2026 accent pop (Lava Falls red or Burnished Lilac) balanced against calm neutrals.';
+      } else if (chromatic.length === 0) {
+        trendScore = 87;
+        trendCategory = 'Monochrome';
+        trendTag = '90s Minimalism';
+        trendNote = 'Reflects the 2026 revival of sharp 90s monochrome dressing and dark-wash uniform styling.';
+      } else if (hasCloud) {
+        trendScore = 85;
+        trendCategory = 'Cloud Dancer';
+        trendTag = 'Cloud Dancer Canvas';
+        trendNote = 'Built on Pantone’s 2026 foundational off-white tone.';
+      }
+
+      // 3) Formality & Season Consistency
+      const levels = items.map(it => FORMALITY_SCALE[it.formality] ?? 2.5);
+      const spread = Math.max(...levels) - Math.min(...levels);
+      let fitScore = Math.max(38, 100 - spread * 20);
+
+      if (targetFormality && targetFormality !== 'Any') {
+        const t = FORMALITY_SCALE[targetFormality] ?? 2.5;
+        const avgDist = levels.reduce((s, l) => s + Math.abs(l - t), 0) / levels.length;
+        fitScore = fitScore * 0.45 + Math.max(25, 100 - avgDist * 28) * 0.55;
+      }
+
+      const seasons = items.map(i => i.season).filter(s => s !== 'All-Season');
+      if (new Set(seasons).has('Summer') && new Set(seasons).has('Winter')) fitScore -= 18;
+      fitScore = Math.round(Math.max(25, Math.min(100, fitScore)));
+
+      const personalScore = Math.round(items.reduce((s, it) => s + scoreItemForUser(it.color).score, 0) / Math.max(items.length, 1));
+      const total = Math.round(colorScore * 0.38 + trendScore * 0.28 + fitScore * 0.16 + personalScore * 0.18);
+      const colorNames = [...new Set(hsls.map(h => h.name))];
+      const title = items[0] && items[1]
+        ? `${describeColor(items[0].color)} & ${describeColor(items[1].color)}`
+        : 'Curated Look';
+
+      const rationale = `${harmonyLabel} harmony across ${colorNames.slice(0, 3).join(', ')}. ${trendNote}`;
+
+      return { score: total, colorScore, trendScore, fitScore, personalScore, harmonyLabel, trendTag, trendCategory, title, rationale, palette: colorNames.map((n, i) => ({ name: n, hex: items[i]?.color || '#888' })) };
+    }
+
+    function computeAllOutfits() {
+      const tops = state.items.filter(i => i.category === 'Top');
+      const bottoms = state.items.filter(i => i.category === 'Bottom');
+      const shoes = state.items.filter(i => i.category === 'Shoes');
+      const outers = state.items.filter(i => i.category === 'Outerwear');
+      const accs = state.items.filter(i => i.category === 'Accessory');
+
+      if (!tops.length || !bottoms.length) return [];
+
+      const shoePool = shoes.length ? shoes : [null];
+      const outerPool = outers.length ? [null, ...outers] : [null];
+      const accPool = accs.length ? [null, ...accs] : [null];
+
+      const raw = [];
+      let evals = 0;
+      const MAX = 1800;
+
+      outer:
+      for (const top of tops) {
+        for (const bottom of bottoms) {
+          for (const shoe of shoePool) {
+            for (const outer of outerPool) {
+              for (const acc of accPool) {
+                evals++;
+                const list = [top, bottom];
+                if (outer) list.push(outer);
+                if (shoe) list.push(shoe);
+                if (acc) list.push(acc);
+
+                const res = evaluateOutfit(list, state.occasionFilter);
+                raw.push({
+                  id: list.map(i => i.id).join('-'),
+                  slots: { Top: top, Bottom: bottom, Outerwear: outer, Shoes: shoe, Accessory: acc },
+                  items: list,
+                  ...res
+                });
+                if (evals >= MAX) break outer;
+              }
+            }
+          }
+        }
+      }
+
+      raw.sort((a, b) => b.score - a.score);
+
+      // Curate diverse combos on the clothesline
+      const curated = [];
+      const seen = new Set();
+      for (const r of raw) {
+        const sig = `${r.slots.Top.id}-${r.slots.Bottom.id}-${r.slots.Outerwear ? r.slots.Outerwear.id : '0'}`;
+        if (!seen.has(sig)) {
+          seen.add(sig);
+          curated.push(r);
+        }
+        if (curated.length >= 16) break;
+      }
+      return curated;
+    }
+
+    /* ============================================================
+       STARTER DEMO SVG GENERATOR (ONLY IF USER CLICKS DEMO)
+       ============================================================ */
+    function makeSvgGarment(type, hex) {
+      const { r, g, b } = hexToRgb(hex);
+      const isLight = (r * 0.299 + g * 0.587 + b * 0.114) > 205;
+      const stroke = isLight ? '#A8A29E' : 'rgba(0,0,0,0.22)';
+      const shade = isLight ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.16)';
+      let body = '';
+      if (type === 'shirt') {
+        body = `<path d="M34 18 L45 12 L52 22 L59 12 L70 18 L92 36 L80 50 L71 41 L71 84 L33 84 L33 41 L24 50 L12 36 Z" fill="${hex}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><line x1="52" y1="22" x2="52" y2="84" stroke="${stroke}" stroke-width="1.5"/>`;
+      } else if (type === 'tee') {
+        body = `<path d="M32 20 L44 14 C48 22 56 22 60 14 L72 20 L90 34 L78 48 L70 40 L70 84 L34 84 L34 40 L26 48 L14 34 Z" fill="${hex}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/>`;
+      } else if (type === 'sweater') {
+        body = `<path d="M30 20 L44 14 C48 21 56 21 60 14 L74 20 L92 68 L78 73 L68 41 L68 83 L36 83 L36 41 L26 73 L12 68 Z" fill="${hex}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><rect x="36" y="75" width="32" height="8" rx="2" fill="${shade}"/>`;
+      } else if (type === 'pants') {
+        body = `<path d="M29 12 L75 12 L79 88 L58 88 L52 44 L46 88 L25 88 Z" fill="${hex}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><line x1="29" y1="21" x2="75" y2="21" stroke="${stroke}" stroke-width="1.5"/>`;
+      } else if (type === 'jacket') {
+        body = `<path d="M28 16 L43 12 L52 38 L61 12 L76 16 L93 69 L80 74 L69 40 L69 86 L35 86 L35 40 L24 74 L11 69 Z" fill="${hex}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><line x1="52" y1="38" x2="52" y2="86" stroke="${stroke}" stroke-width="2"/>`;
+      } else if (type === 'shoes') {
+        body = `<path d="M14 58 L30 34 L44 38 C52 50 68 54 86 56 C91 57 93 64 90 69 L14 69 Z" fill="${hex}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"/><path d="M14 65 L91 65" stroke="${isLight ? '#78716C' : '#F5F5F4'}" stroke-width="4" stroke-linecap="round"/>`;
+      } else if (type === 'bag') {
+        body = `<path d="M36 36 C36 15 68 15 68 36" fill="none" stroke="${stroke}" stroke-width="3.5" stroke-linecap="round"/><rect x="24" y="34" width="56" height="48" rx="8" fill="${hex}" stroke="${stroke}" stroke-width="2"/>`;
+      }
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 104 96">${body}</svg>`)}`;
+    }
+
+    function createDemoItems() {
+      const specs = [
+        { name: 'Cloud White Oxford', category: 'Top', color: '#F5F4F0', formality: 'Smart Casual', season: 'All-Season', shape: 'shirt' },
+        { name: 'Alexandrite Teal Knit', category: 'Top', color: '#1B6B73', formality: 'Smart Casual', season: 'Spring/Fall', shape: 'sweater' },
+        { name: 'Butter Yellow Tee', category: 'Top', color: '#F2E5A8', formality: 'Casual', season: 'Summer', shape: 'tee' },
+        { name: 'Lava Falls Polo', category: 'Top', color: '#B4302C', formality: 'Smart Casual', season: 'Summer', shape: 'tee' },
+        { name: 'Sage Linen Shirt', category: 'Top', color: '#839880', formality: 'Casual', season: 'Summer', shape: 'shirt' },
+        { name: 'Dark-Wash Jeans', category: 'Bottom', color: '#1F2C44', formality: 'Casual', season: 'All-Season', shape: 'pants' },
+        { name: 'Espresso Trousers', category: 'Bottom', color: '#453128', formality: 'Formal', season: 'All-Season', shape: 'pants' },
+        { name: 'Sand Wide Chinos', category: 'Bottom', color: '#D7CBB8', formality: 'Smart Casual', season: 'Spring/Fall', shape: 'pants' },
+        { name: 'Charcoal Tailored Coat', category: 'Outerwear', color: '#38383D', formality: 'Formal', season: 'Winter', shape: 'jacket' },
+        { name: 'Burnt Sienna Jacket', category: 'Outerwear', color: '#9E4B2B', formality: 'Casual', season: 'Spring/Fall', shape: 'jacket' },
+        { name: 'White Court Sneakers', category: 'Shoes', color: '#F4F4F2', formality: 'Casual', season: 'All-Season', shape: 'shoes' },
+        { name: 'Cocoa Leather Loafers', category: 'Shoes', color: '#4B2E22', formality: 'Formal', season: 'All-Season', shape: 'shoes' },
+        { name: 'Canvas Minimal Tote', category: 'Accessory', color: '#E8E2D2', formality: 'Casual', season: 'All-Season', shape: 'bag' }
+      ];
+      return specs.map((s, idx) => ({
+        id: 'demo_' + idx + '_' + Date.now(),
+        name: s.name,
+        category: s.category,
+        color: s.color,
+        formality: s.formality,
+        season: s.season,
+        image: makeSvgGarment(s.shape, s.color),
+        isSample: true
+      }));
+    }
+
+    /* ============================================================
+       STATE & PERSISTENCE
+       ============================================================ */
+    const STORAGE_KEY = 'closetiq_line_v2';
+    const state = {
+      hasCompletedSetup: false,
+      staging: [],
+      items: [],
+      savedOutfits: [],
+      outfits: [],
+      filteredOutfits: [],
+      selectedOutfitId: null,
+      activeTab: 'rack', // 'rack' | 'wardrobe' | 'lookbook'
+      trendFilter: 'All',
+      occasionFilter: 'Any',
+      wardrobeCatFilter: 'All',
+      editingId: null,
+      profile: {
+        skinHex: '#C68652',
+        hairHex: '#2C1E18',
+        pickMode: 'skin',
+        photoDataUrl: null,
+        unit: 'cm',
+        measurements: { height: 172, shoulders: 108, chest: 96, waist: 78, hips: 96 },
+        hasMeasured: false,
+        keptClashingIds: []
+      }
+    };
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          hasCompletedSetup: state.hasCompletedSetup,
+          items: state.items,
+          savedOutfits: state.savedOutfits,
+          profile: { ...state.profile, photoDataUrl: null }
+        }));
+      } catch (e) {}
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const p = JSON.parse(raw);
+        if (p.hasCompletedSetup && Array.isArray(p.items) && p.items.length >= 2) {
+          state.hasCompletedSetup = true;
+          state.items = p.items;
+          state.savedOutfits = Array.isArray(p.savedOutfits) ? p.savedOutfits : [];
+          if (p.profile) state.profile = { ...state.profile, ...p.profile };
+        }
+      } catch (e) {}
+    }
+
+    function refreshIcons() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastText').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    /* ============================================================
+       VIEW SWITCHING & RENDERING
+       ============================================================ */
+    function showStage(stage) {
+      // stage: 'upload' | 'analyzing' | 'app'
+      document.getElementById('view-upload').classList.toggle('hidden', stage !== 'upload');
+      document.getElementById('view-analyzing').classList.toggle('hidden', stage !== 'analyzing');
+      document.getElementById('appHeader').classList.toggle('hidden', stage !== 'app');
+      document.getElementById('view-rack').classList.toggle('hidden', !(stage === 'app' && state.activeTab === 'rack'));
+      document.getElementById('view-profile').classList.toggle('hidden', !(stage === 'app' && state.activeTab === 'profile'));
+      document.getElementById('view-wardrobe').classList.toggle('hidden', !(stage === 'app' && state.activeTab === 'wardrobe'));
+      document.getElementById('view-lookbook').classList.toggle('hidden', !(stage === 'app' && state.activeTab === 'lookbook'));
+
+      if (stage === 'app') {
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+          const active = btn.dataset.tab === state.activeTab;
+          btn.className = `nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5 ${
+            active ? 'bg-amber-500 text-stone-950 font-semibold shadow-sm' : 'text-muted hover:text-ink'
+          }`;
+        });
+        document.getElementById('wardrobeBadge').textContent = state.items.length;
+        document.getElementById('savedBadge').textContent = state.savedOutfits.length;
+      }
+      refreshIcons();
+    }
+
+    /* --- Stage 1: Staging Grid --- */
+
+    function renderWelcomeHangers() {
+      const w1 = document.getElementById('welcomeWire1');
+      const w2 = document.getElementById('welcomeWire2');
+      if (w1) {
+        w1.innerHTML = [0, 1, 2].map((i) => `
+          <div class="w-20 sm:w-24 ${i === 1 ? 'mt-[18px] drop-shadow-[0_0_24px_rgba(255,204,112,0.35)]' : 'mt-[14px]'} ${i % 2 === 0 ? 'hanger-sway-a' : 'hanger-sway-b'} ${i === 2 ? 'hidden sm:block' : ''}" style="animation-delay:${i * 0.7}s">
+            ${hangerHookSvg(false)}
+          </div>
+        `).join('');
+      }
+      if (w2) {
+        w2.innerHTML = [0, 1, 2].map((i) => `
+          <div class="w-16 sm:w-20 ${i === 1 ? 'mt-[18px]' : 'mt-[14px]'} ${i % 2 === 0 ? 'hanger-sway-b' : 'hanger-sway-a'} ${i === 2 ? 'hidden sm:block' : ''}" style="animation-delay:${i * 0.6 + 0.3}s">
+            ${hangerHookSvg(i !== 1)}
+          </div>
+        `).join('');
+      }
+    }
+
+    function updateClosetFloatCount() {
+      const el = document.getElementById('closetFloatCount');
+      if (el) el.textContent = `${state.items.length}`;
+    }
+
+    function openClosetDrawer() {
+      renderClosetDrawer();
+      document.getElementById('closetModal').classList.remove('hidden');
+      refreshIcons();
+    }
+
+    function closeClosetDrawer() {
+      document.getElementById('closetModal').classList.add('hidden');
+    }
+
+    function renderClosetDrawer() {
+      document.getElementById('closetModalTotal').textContent = state.items.length;
+      const body = document.getElementById('closetRackBody');
+      if (!state.items.length) {
+        body.innerHTML = `
+          <div class="py-14 text-center space-y-3">
+            <div class="w-24 mx-auto opacity-80">${hangerHookSvg(false)}</div>
+            <p class="text-sm font-semibold text-ink">Your closet rack is empty</p>
+            <p class="text-xs text-muted">Tap <strong>Add</strong> or <strong>Hang Your Clothes</strong> to fill these hangers.</p>
+          </div>`;
+        return;
+      }
+
+      const cats = ['Top', 'Bottom', 'Outerwear', 'Shoes', 'Accessory'];
+      const sections = cats
+        .map(cat => ({ cat, items: state.items.filter(i => i.category === cat) }))
+        .filter(s => s.items.length > 0);
+
+      body.innerHTML = sections.map(({ cat, items }) => `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-amber-300/90">${cat}s</span>
+            <span class="text-[11px] text-muted">${items.length} hanging</span>
+          </div>
+          <div class="relative pt-3 overflow-x-auto no-scrollbar pb-2">
+            <div class="h-1.5 bg-gradient-to-b from-amber-200/70 via-amber-700/80 to-stone-900 rounded-full shadow-md absolute left-0 right-0 top-[24px] z-0"></div>
+            <div class="relative z-10 inline-flex items-start gap-4 min-w-full px-2">
+              ${items.map((it, idx) => `
+                <button data-closet-edit="${it.id}" class="closet-hanger-btn group flex flex-col items-center w-24 shrink-0 ${idx % 2 === 0 ? 'hanger-sway-a' : 'hanger-sway-b'}" style="animation-delay:${(idx * 0.25).toFixed(2)}s">
+                  <div class="w-20 -mb-2.5">${hangerHookSvg(cat === 'Bottom' || cat === 'Accessory')}</div>
+                  <div class="w-20 aspect-[4/5] rounded-xl ${it.isSample ? 'bg-stone-900/70 border border-stone-800 p-1.5 flex items-center justify-center' : 'bg-stone-900 border border-line p-1 overflow-hidden'} garment-shadow group-hover:border-amber-400/70 transition">
+                    <img src="${it.image}" alt="${it.name}" class="${it.isSample ? 'max-w-full max-h-full object-contain' : 'w-full h-full object-cover rounded-lg'}" />
+                  </div>
+                  <span class="mt-1.5 text-[10px] font-medium text-stone-200 truncate w-full text-center">${it.name}</span>
+                  <span class="inline-flex items-center gap-1 text-[9px] text-muted">
+                    <span class="w-2 h-2 rounded-full border border-stone-600" style="background:${it.color}"></span>${describeColor(it.color)}
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function spotlightRandomOutfit() {
+      if (!state.filteredOutfits.length) return;
+      let nextIdx = Math.floor(Math.random() * state.filteredOutfits.length);
+      if (state.filteredOutfits.length > 1 && state.filteredOutfits[nextIdx].id === state.selectedOutfitId) {
+        nextIdx = (nextIdx + 1) % state.filteredOutfits.length;
+      }
+      state.selectedOutfitId = state.filteredOutfits[nextIdx].id;
+      renderRack();
+      centerSelectedOutfit();
+      showToast(`Spotlight on: ${state.filteredOutfits[nextIdx].title}`);
+    }
+
+    function centerSelectedOutfit() {
+      requestAnimationFrame(() => {
+        const scroller = document.getElementById('clotheslineScroll');
+        const target = document.querySelector(`.outfit-cluster[data-outfit-id="${state.selectedOutfitId}"]`);
+        if (scroller && target) {
+          const offset = target.offsetLeft - (scroller.clientWidth / 2) + (target.offsetWidth / 2);
+          scroller.scrollTo({ left: Math.max(0, offset), behavior: 'smooth' });
+        }
+      });
+    }
+
+    function renderStaging() {
+      const panel = document.getElementById('stagingPanel');
+      if (!state.staging.length) {
+        panel.classList.add('hidden');
+        return;
+      }
+      panel.classList.remove('hidden');
+      document.getElementById('stagedCount').textContent = state.staging.length;
+
+      const grid = document.getElementById('stagingGrid');
+      grid.innerHTML = state.staging.map(it => `
+        <div class="bg-surface rounded-2xl border border-line p-2.5 flex flex-col gap-2 shadow-sm">
+          <div class="relative aspect-square rounded-xl bg-wall flex items-center justify-center overflow-hidden">
+            <img src="${it.image}" alt="${it.name}" class="${it.isSample ? 'max-w-[85%] max-h-[85%] object-contain' : 'w-full h-full object-cover'}" />
+            <button data-rm-stage="${it.id}" class="rm-stage-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-stone-900/90 border border-line text-stone-300 hover:text-red-400 flex items-center justify-center transition">
+              <i data-lucide="x" class="w-3 h-3"></i>
+            </button>
+            <span class="absolute bottom-1.5 left-1.5 w-4 h-4 rounded-full border border-white shadow" style="background:${it.color}" title="${describeColor(it.color)}"></span>
+          </div>
+          <select data-cat-stage="${it.id}" class="stage-cat-sel w-full rounded-lg border border-line bg-wall/50 px-2 py-1 text-xs font-medium text-ink focus:outline-none focus:border-ink">
+            ${['Top', 'Bottom', 'Outerwear', 'Shoes', 'Accessory'].map(c => `<option value="${c}" ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+        </div>
+      `).join('');
+
+      const counts = { Top: 0, Bottom: 0, Outerwear: 0, Shoes: 0, Accessory: 0 };
+      state.staging.forEach(i => { counts[i.category] = (counts[i.category] || 0) + 1; });
+
+      document.getElementById('categoryCheckRow').innerHTML = Object.entries(counts)
+        .filter(([k, v]) => v > 0 || k === 'Top' || k === 'Bottom')
+        .map(([k, v]) => `
+          <span class="px-2.5 py-1 rounded-full font-medium ${v > 0 ? 'bg-emerald-950/40 text-emerald-300 border border-emerald-700/40' : 'bg-amber-950/40 text-amber-300 border border-amber-700/50/70'}">
+            ${k}s: ${v}
+          </span>
+        `).join('');
+
+      const ready = counts.Top > 0 && counts.Bottom > 0;
+      document.getElementById('startAnalysisBtn').disabled = !ready;
+      document.getElementById('stagedHint').textContent = ready
+        ? 'Looks great! Tap Analyze & Hang Outfits to run color theory and 2026 trend pairing.'
+        : 'Assign at least 1 Top and 1 Bottom so the algorithm can build outfits.';
+      refreshIcons();
+    }
+
+    /* --- Stage 2: Step-by-Step Scan Animation --- */
+    async function runAnalysisPipeline(itemsToAnalyze) {
+      showStage('analyzing');
+      const total = itemsToAnalyze.length;
+      const bar = document.getElementById('scanProgressBar');
+      const pctEl = document.getElementById('scanPercent');
+      const heading = document.getElementById('scanHeading');
+
+      const setStep = (activeNum) => {
+        document.querySelectorAll('#scanSteps [data-step]').forEach(el => {
+          const n = parseInt(el.dataset.step, 10);
+          const icon = el.querySelector('i');
+          if (n < activeNum) {
+            el.className = 'flex items-center gap-2 text-emerald-300 font-medium';
+            icon.setAttribute('data-lucide', 'check-circle-2');
+          } else if (n === activeNum) {
+            el.className = 'flex items-center gap-2 text-ink font-semibold';
+            icon.setAttribute('data-lucide', 'loader-2');
+          } else {
+            el.className = 'flex items-center gap-2 text-muted';
+            icon.setAttribute('data-lucide', 'circle');
+          }
+        });
+        refreshIcons();
+      };
+
+      setStep(1);
+      const perItemDelay = Math.max(95, Math.min(260, 1900 / Math.max(total, 1)));
+
+      for (let i = 0; i < total; i++) {
+        const it = itemsToAnalyze[i];
+        const hsl = rgbToHsl(...Object.values(hexToRgb(it.color)));
+        const tr = detect2026ItemTrend(it.color);
+        document.getElementById('scanThumb').src = it.image;
+        document.getElementById('scanSwatch').style.background = it.color;
+        document.getElementById('scanItemName').textContent = it.name;
+        document.getElementById('scanColorName').textContent = describeColor(it.color);
+        document.getElementById('scanUndertone').textContent = getUndertone(hsl);
+        document.getElementById('scanHsl').textContent = `${hsl.h}° · ${hsl.s}% · ${hsl.l}%`;
+        document.getElementById('scanTrend').textContent = tr.label;
+
+        const pct = Math.round(((i + 1) / total) * 65);
+        bar.style.width = `${pct}%`;
+        pctEl.textContent = `${pct}%`;
+        await new Promise(r => setTimeout(r, perItemDelay));
+      }
+
+      heading.textContent = 'Applying color theory rules…';
+      setStep(2);
+      bar.style.width = '78%';
+      pctEl.textContent = '78%';
+      await new Promise(r => setTimeout(r, 380));
+
+      heading.textContent = 'Matching 2026 fashion trends…';
+      setStep(3);
+      state.outfits = computeAllOutfits();
+      bar.style.width = '92%';
+      pctEl.textContent = '92%';
+      await new Promise(r => setTimeout(r, 380));
+
+      heading.textContent = 'Hanging outfits on your string…';
+      setStep(4);
+      bar.style.width = '100%';
+      pctEl.textContent = '100%';
+      await new Promise(r => setTimeout(r, 360));
+
+      state.hasCompletedSetup = true;
+      state.activeTab = 'rack';
+      applyRackFilters();
+      if (state.filteredOutfits.length) {
+        const rnd = Math.floor(Math.random() * state.filteredOutfits.length);
+        state.selectedOutfitId = state.filteredOutfits[rnd].id;
+      }
+      saveState();
+      showStage('app');
+      renderRack();
+      centerSelectedOutfit();
+      updateClosetFloatCount();
+      renderWardrobe();
+      renderLookbook();
+      showToast(`Hung ${state.outfits.length} styled outfits on your line`);
+    }
+
+    /* --- Stage 3: Clothesline Hangers Renderer --- */
+    let _hangerUid = 0;
+    function hangerHookSvg(isClip = false) {
+      const uid = ++_hangerUid;
+      if (isClip) {
+        return `
+          <svg viewBox="0 0 120 52" class="w-full h-12 shrink-0 pointer-events-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.65)]" aria-hidden="true">
+            <defs>
+              <linearGradient id="woodClip_${uid}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#B07A52"/>
+                <stop offset="48%" stop-color="#7D5033"/>
+                <stop offset="100%" stop-color="#4A2D1B"/>
+              </linearGradient>
+              <linearGradient id="chrome_${uid}" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#78716C"/>
+                <stop offset="50%" stop-color="#E7E5E4"/>
+                <stop offset="100%" stop-color="#57534E"/>
+              </linearGradient>
+              <linearGradient id="brass_${uid}" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#FCD38D"/>
+                <stop offset="100%" stop-color="#9A6B2F"/>
+              </linearGradient>
+            </defs>
+            <path d="M51 11 C51 2.5, 69 2.5, 69 11 C69 17.5, 60 19, 60 26" fill="none" stroke="url(#chrome_${uid})" stroke-width="3.2" stroke-linecap="round"/>
+            <rect x="56" y="24" width="8" height="4.5" rx="2" fill="url(#brass_${uid})"/>
+            <line x1="60" y1="28" x2="22" y2="41" stroke="url(#chrome_${uid})" stroke-width="2.4" stroke-linecap="round"/>
+            <line x1="60" y1="28" x2="98" y2="41" stroke="url(#chrome_${uid})" stroke-width="2.4" stroke-linecap="round"/>
+            <rect x="12" y="38" width="96" height="8" rx="3" fill="url(#woodClip_${uid})" stroke="#382114" stroke-width="1"/>
+            <line x1="18" y1="40.5" x2="102" y2="40.5" stroke="rgba(255,228,196,0.28)" stroke-width="1"/>
+            <rect x="22" y="42" width="11" height="9" rx="1.8" fill="url(#brass_${uid})" stroke="#523514" stroke-width="0.9"/>
+            <rect x="87" y="42" width="11" height="9" rx="1.8" fill="url(#brass_${uid})" stroke="#523514" stroke-width="0.9"/>
+          </svg>
+        `;
+      }
+      return `
+        <svg viewBox="0 0 132 54" class="w-full h-12 shrink-0 pointer-events-none drop-shadow-[0_6px_10px_rgba(0,0,0,0.68)]" aria-hidden="true">
+          <defs>
+            <linearGradient id="woodMain_${uid}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#C28A60"/>
+              <stop offset="35%" stop-color="#8A593A"/>
+              <stop offset="78%" stop-color="#623C24"/>
+              <stop offset="100%" stop-color="#422616"/>
+            </linearGradient>
+            <linearGradient id="chromeH_${uid}" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#78716C"/>
+              <stop offset="45%" stop-color="#F5F5F4"/>
+              <stop offset="100%" stop-color="#57534E"/>
+            </linearGradient>
+          </defs>
+          <path d="M56 11 C56 2, 76 2, 76 11.5 C76 18, 66 20, 66 26.5" fill="none" stroke="url(#chromeH_${uid})" stroke-width="3.4" stroke-linecap="round"/>
+          <rect x="61.5" y="23.5" width="9" height="4.5" rx="2" fill="#D4A35F" stroke="#5C3D18" stroke-width="0.7"/>
+          <path d="M66 25.5 C58 25.5, 52 30, 44 34 L27 40 L25 38 L22 41 L10 46 C6 48, 8 52, 13 52 L119 52 C124 52, 126 48, 122 46 L110 41 L107 38 L105 40 L88 34 C80 30, 74 25.5, 66 25.5 Z" fill="url(#woodMain_${uid})" stroke="#382012" stroke-width="1" stroke-linejoin="round"/>
+          <path d="M20 48.5 Q66 43 112 48.5" fill="none" stroke="rgba(255,224,185,0.24)" stroke-width="1.2" stroke-linecap="round"/>
+          <path d="M36 42 Q66 36 96 42" fill="none" stroke="rgba(40,20,10,0.35)" stroke-width="1" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    function applyRackFilters() {
+      state.outfits = computeAllOutfits();
+      state.filteredOutfits = state.outfits.filter(o => {
+        if (state.trendFilter === 'All') return true;
+        return o.trendCategory === state.trendFilter;
+      });
+      if (!state.filteredOutfits.some(o => o.id === state.selectedOutfitId)) {
+        state.selectedOutfitId = state.filteredOutfits[0]?.id || null;
+      }
+    }
+
+    function renderRack() {
+      document.querySelectorAll('.trend-pill').forEach(btn => {
+        const active = btn.dataset.trend === state.trendFilter;
+        btn.className = `trend-pill px-3 py-1.5 rounded-full text-xs font-medium transition shrink-0 ${
+          active ? 'bg-amber-500 text-stone-950 font-semibold' : 'bg-surface border border-line text-muted hover:text-ink'
+        }`;
+      });
+      document.getElementById('rackOccasion').value = state.occasionFilter;
+
+      const track = document.getElementById('clotheslineTrack');
+      const emptyFilter = document.getElementById('rackEmptyFilter');
+      const inspector = document.getElementById('inspectorPanel');
+
+      if (!state.filteredOutfits.length) {
+        track.innerHTML = `<div class="twine-line absolute left-0 right-0 top-[46px] z-0 pointer-events-none rounded-full"></div>`;
+        emptyFilter.classList.remove('hidden');
+        inspector.classList.add('hidden');
+        return;
+      }
+
+      emptyFilter.classList.add('hidden');
+      inspector.classList.remove('hidden');
+
+      const outfitClusters = state.filteredOutfits.map((outfit, idx) => {
+        const selected = outfit.id === state.selectedOutfitId;
+        const swayClass = idx % 2 === 0 ? 'hanger-sway-a' : 'hanger-sway-b';
+
+        // Build hangers inside this outfit cluster: Top/Outerwear -> Bottom -> Optional Accessory
+        const hangers = [];
+        if (outfit.slots.Outerwear) {
+          hangers.push({ item: outfit.slots.Outerwear, isClip: false, label: 'Outerwear' });
+        }
+        hangers.push({ item: outfit.slots.Top, isClip: false, label: 'Top' });
+        hangers.push({ item: outfit.slots.Bottom, isClip: true, label: 'Bottom' });
+        if (outfit.slots.Accessory) {
+          hangers.push({ item: outfit.slots.Accessory, isClip: true, label: 'Acc.' });
+        }
+
+        const hangerHtml = hangers.map((h, hi) => `
+          <div class="relative z-10 flex flex-col items-center w-[98px] sm:w-[114px] ${swayClass}" style="animation-delay:${(idx * 0.4 + hi * 0.25).toFixed(2)}s">
+            <div class="w-full -mb-2.5">${hangerHookSvg(h.isClip)}</div>
+            <div class="w-full aspect-[4/5] rounded-xl ${h.item.isSample ? 'bg-transparent flex items-center justify-center p-1' : 'bg-surface border border-line/80 p-1 shadow-md overflow-hidden'} garment-shadow">
+              <img src="${h.item.image}" alt="${h.item.name}" class="${h.item.isSample ? 'w-full h-full object-contain' : 'w-full h-full object-cover rounded-lg'}" />
+            </div>
+            <span class="mt-1.5 text-[10px] font-medium text-stone-300 truncate max-w-full px-1">${h.item.name}</span>
+          </div>
+        `).join('');
+
+        const shoesHtml = outfit.slots.Shoes ? `
+          <div class="mt-2 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-stone-900/85 border border-line shadow-sm">
+            <div class="w-8 h-8 rounded-lg bg-wall flex items-center justify-center overflow-hidden shrink-0">
+              <img src="${outfit.slots.Shoes.image}" alt="${outfit.slots.Shoes.name}" class="${outfit.slots.Shoes.isSample ? 'w-7 h-7 object-contain' : 'w-full h-full object-cover'}" />
+            </div>
+            <div class="text-left min-w-0">
+              <span class="block text-[9px] uppercase tracking-wider text-muted font-semibold leading-none">Shoes</span>
+              <span class="block text-[10px] font-medium text-ink truncate max-w-[110px]">${outfit.slots.Shoes.name}</span>
+            </div>
+          </div>
+        ` : '';
+
+        return `
+          <button data-outfit-id="${outfit.id}" class="outfit-cluster group relative flex flex-col items-center shrink-0 pt-[36px] pb-3 px-4 rounded-3xl transition ${
+            selected ? 'bg-amber-950/400/10 ring-1 ring-amber-400/55 shadow-[0_0_48px_rgba(245,198,122,0.20)] scale-[1.03]' : 'opacity-65 hover:opacity-95 hover:bg-stone-900/45'
+          }">
+            <!-- Top Hanging Clothes Row -->
+            <div class="flex items-start gap-2 sm:gap-2.5">
+              ${hangerHtml}
+            </div>
+
+            <!-- Shoes resting beneath the hanging garments -->
+            ${shoesHtml}
+
+            <!-- Boutique Paper Hang-Tag Summary -->
+            <div class="hang-tag mt-2.5 px-3 py-1.5 rounded-lg flex items-center gap-2.5">
+              <div class="w-2 h-2 rounded-full bg-stone-400 shrink-0"></div>
+              <div class="text-left">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] font-bold text-ink">#${idx + 1}</span>
+                  <span class="text-[11px] font-bold text-amber-300 tabular-nums">${outfit.score}/100</span>
+                </div>
+                <div class="text-[10px] font-medium text-muted whitespace-nowrap">${outfit.trendTag}</div>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      track.innerHTML = `<div class="twine-line absolute left-0 right-0 top-[46px] z-0 pointer-events-none rounded-full"></div>${outfitClusters}`;
+      renderInspector();
+      refreshIcons();
+    }
+
+    function renderInspector() {
+      const idx = state.filteredOutfits.findIndex(o => o.id === state.selectedOutfitId);
+      const outfit = state.filteredOutfits[idx >= 0 ? idx : 0];
+      if (!outfit) return;
+
+      document.getElementById('inspRank').textContent = `#${(idx >= 0 ? idx : 0) + 1} Ranked`;
+      document.getElementById('inspHarmony').textContent = outfit.harmonyLabel;
+      document.getElementById('inspTrendTag').textContent = outfit.trendTag;
+      document.getElementById('inspTitle').textContent = outfit.title;
+      document.getElementById('inspScore').textContent = outfit.score;
+
+      document.getElementById('inspBarColorVal').textContent = `${outfit.colorScore}%`;
+      document.getElementById('inspBarColor').style.width = `${outfit.colorScore}%`;
+      document.getElementById('inspBarTrendVal').textContent = `${outfit.trendScore}%`;
+      document.getElementById('inspBarTrend').style.width = `${outfit.trendScore}%`;
+      document.getElementById('inspBarFitVal').textContent = `${outfit.fitScore}%`;
+      document.getElementById('inspBarFit').style.width = `${outfit.fitScore}%`;
+      const pRow = document.getElementById('inspPersonalRow');
+      if (pRow && typeof outfit.personalScore === 'number') {
+        pRow.classList.remove('hidden');
+        document.getElementById('inspBarPersonalVal').textContent = `${outfit.personalScore}%`;
+        document.getElementById('inspBarPersonal').style.width = `${outfit.personalScore}%`;
+      }
+
+      document.getElementById('inspSwatches').innerHTML = outfit.palette.map(p => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-wall border border-line text-[11px] font-medium text-ink">
+          <span class="w-3 h-3 rounded-full border border-stone-700" style="background:${p.hex}"></span>${p.name}
+        </span>
+      `).join('');
+
+      document.getElementById('inspRationale').textContent = outfit.rationale;
+
+      const isSaved = state.savedOutfits.some(s => s.id === outfit.id);
+      const saveBtn = document.getElementById('inspSaveBtn');
+      saveBtn.innerHTML = isSaved
+        ? `<i data-lucide="bookmark-check" class="w-4 h-4"></i><span>Saved</span>`
+        : `<i data-lucide="bookmark-plus" class="w-4 h-4"></i><span>Save</span>`;
+      saveBtn.className = `px-4 py-2.5 rounded-xl text-xs font-semibold transition inline-flex items-center gap-1.5 ${
+        isSaved ? 'bg-amber-100 text-amber-200' : 'bg-stone-800/90 hover:bg-amber-500 hover:text-stone-950 text-ink'
+      }`;
+      refreshIcons();
+    }
+
+    /* --- Wardrobe Grid --- */
+    function renderWardrobe() {
+      document.querySelectorAll('.w-cat-btn').forEach(btn => {
+        const active = btn.dataset.cat === state.wardrobeCatFilter;
+        btn.className = `w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium transition ${
+          active ? 'bg-amber-500 text-stone-950 font-semibold' : 'bg-surface border border-line text-muted hover:text-ink'
+        }`;
+      });
+      const list = state.wardrobeCatFilter === 'All'
+        ? state.items
+        : state.items.filter(i => i.category === state.wardrobeCatFilter);
+
+      const grid = document.getElementById('wardrobeGrid');
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full py-10 text-center text-sm text-muted bg-surface rounded-2xl border border-line">No articles in this category yet.</div>`;
+        return;
+      }
+      grid.innerHTML = list.map(it => {
+        const tr = detect2026ItemTrend(it.color);
+        return `
+          <div data-edit-id="${it.id}" class="w-item-card group bg-surface rounded-2xl border border-line card-shadow overflow-hidden cursor-pointer hover:border-amber-600/50 transition">
+            <div class="relative aspect-square bg-wall flex items-center justify-center p-2 overflow-hidden">
+              <img src="${it.image}" alt="${it.name}" class="${it.isSample ? 'max-w-[85%] max-h-[85%] object-contain' : 'w-full h-full object-cover rounded-xl'} transition-transform duration-300 group-hover:scale-105" />
+              <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-stone-900/90 border border-line text-[10px] font-medium text-ink">${it.category}</span>
+            </div>
+            <div class="p-3 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-ink truncate">${it.name}</span>
+                <span class="w-3.5 h-3.5 rounded-full border border-stone-700 shrink-0" style="background:${it.color}"></span>
+              </div>
+              <div class="text-[10px] font-medium text-amber-300 truncate">${tr.label}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    /* --- Lookbook Grid --- */
+    function renderLookbook() {
+      const empty = document.getElementById('savedEmpty');
+      const grid = document.getElementById('savedGrid');
+      const clearBtn = document.getElementById('clearSavedBtn');
+      if (!state.savedOutfits.length) {
+        empty.classList.remove('hidden');
+        clearBtn.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+      empty.classList.add('hidden');
+      clearBtn.classList.remove('hidden');
+      grid.innerHTML = state.savedOutfits.map(o => `
+        <div class="bg-surface rounded-2xl border border-line card-shadow p-4 space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-200 text-[10px] font-semibold">${o.trendTag}</span>
+                <span class="text-xs font-bold text-ink">${o.score}/100</span>
+              </div>
+              <h3 class="text-sm font-semibold text-ink mt-1">${o.title}</h3>
+            </div>
+            <button data-rm-saved="${o.id}" class="rm-saved-btn p-1.5 rounded-lg text-muted hover:text-red-400 hover:bg-red-950/40 transition"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>
+          <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            ${o.items.map(it => `
+              <div class="w-16 h-20 rounded-xl bg-wall border border-line flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                <img src="${it.image}" alt="${it.name}" class="${it.isSample ? 'max-w-full max-h-full object-contain' : 'w-full h-full object-cover rounded-lg'}" />
+              </div>
+            `).join('')}
+          </div>
+          <p class="text-xs text-muted">${o.rationale}</p>
+        </div>
+      `).join('');
+      refreshIcons();
+    }
+
+    /* ============================================================
+       UPLOAD HANDLERS
+       ============================================================ */
+    async function parseFiles(fileList) {
+      const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+      const created = [];
+      for (const file of files) {
+        const dataUrl = await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(r.result);
+          r.onerror = () => resolve(null);
+          r.readAsDataURL(file);
+        });
+        if (!dataUrl) continue;
+        const color = await extractDominantColor(dataUrl);
+        const cat = guessCategory(file.name);
+        const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+        created.push({
+          id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          name: cleanName ? cleanName.slice(0, 26) : `${describeColor(color)} ${cat}`,
+          category: cat,
+          color,
+          formality: 'Casual',
+          season: 'All-Season',
+          image: dataUrl,
+          isSample: false
+        });
+      }
+      return created;
+    }
+
+    /* ============================================================
+       MODAL EDITING
+       ============================================================ */
+    function openEdit(id) {
+      const it = state.items.find(x => x.id === id);
+      if (!it) return;
+      state.editingId = id;
+      document.getElementById('editPreview').innerHTML = `<img src="${it.image}" alt="${it.name}" class="${it.isSample ? 'max-w-[85%] max-h-[85%] object-contain' : 'w-full h-full object-cover'}" />`;
+      document.getElementById('editName').value = it.name;
+      document.getElementById('editColor').value = it.color;
+      document.getElementById('editColorText').textContent = `${describeColor(it.color)} (${it.color.toUpperCase()})`;
+      document.getElementById('editCat').value = it.category;
+      document.getElementById('editStyle').value = it.formality;
+      document.getElementById('editSeason').value = it.season;
+      document.getElementById('editModal').classList.remove('hidden');
+      refreshIcons();
+    }
+    function closeEdit() {
+      state.editingId = null;
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    /* ============================================================
+       EVENT WIRING
+       ============================================================ */
+
+    /* ============================================================
+       PERSONAL COLOR THEORY, HAIR/SKIN ANALYSIS & MEASUREMENTS
+       ============================================================ */
+    const SEASON_PALETTES = {
+      'Warm Autumn': {
+        desc: 'Warm golden/peach undertones paired with medium-to-deep hair shine in rich earth shades, terracotta, olive, cream, and deep teal.',
+        swatches: [
+          { name: 'Burnt Sienna', hex: '#9E4B2B', why: 'Mirrors warm skin warmth' },
+          { name: 'Olive Moss', hex: '#5A6B4C', why: 'Soft earth contrast' },
+          { name: 'Camel Tan', hex: '#C19A6B', why: 'Elevated 2026 neutral' },
+          { name: 'Espresso Brown', hex: '#463024', why: 'Replaces harsh black' },
+          { name: 'Deep Teal', hex: '#1B5E63', why: 'Complements warm undertones' },
+          { name: 'Warm Cream', hex: '#F3ECE0', why: 'Softer than stark white' }
+        ]
+      },
+      'Warm Spring': {
+        desc: 'Fresh warm undertones and bright hair/skin clarity glow in butter yellow, warm coral, camel, crisp ivory, and lively teal.',
+        swatches: [
+          { name: 'Butter Yellow', hex: '#F2E29C', why: 'Trending 2026 warm neutral' },
+          { name: 'Warm Coral', hex: '#D96B52', why: 'Brightens complexion' },
+          { name: 'Cloud Ivory', hex: '#F6F2E9', why: 'Luminous 2026 base' },
+          { name: 'Honey Camel', hex: '#C89B6E', why: 'Harmonizes warmth' },
+          { name: 'Turquoise Teal', hex: '#288C8C', why: 'Clean vibrant accent' },
+          { name: 'Warm Sage', hex: '#889E7A', why: 'Balanced everyday hue' }
+        ]
+      },
+      'Cool Winter': {
+        desc: 'Cool undertones with high skin-to-hair contrast come alive in crisp white, obsidian, emerald, navy, burgundy, and icy blue.',
+        swatches: [
+          { name: 'Cloud White', hex: '#F7F7F5', why: 'Sharp 2026 contrast base' },
+          { name: 'Obsidian Black', hex: '#18181B', why: 'Matches natural contrast' },
+          { name: 'Burgundy Wine', hex: '#6E1D2D', why: 'Rich cool power shade' },
+          { name: 'Evening Navy', hex: '#1B2845', why: 'Sleek dark-wash neutral' },
+          { name: 'Alexandrite Teal', hex: '#136F75', why: '2026 jewel-tone match' },
+          { name: 'Slate Charcoal', hex: '#3D4048', why: 'Clean 90s minimalism' }
+        ]
+      },
+      'Cool Summer': {
+        desc: 'Cool undertones with softer skin-to-hair contrast look most harmonious in misty blue, dusty rose, soft gray, cocoa taupe, and lilac.',
+        swatches: [
+          { name: 'Blue Aura', hex: '#7FA3BE', why: 'Key 2026 calm blue' },
+          { name: 'Burnished Lilac', hex: '#9A83A8', why: 'Subtle cool 2026 tone' },
+          { name: 'Dusty Rose', hex: '#B8848E', why: 'Flattering soft accent' },
+          { name: 'Mist Gray', hex: '#A9B0B5', why: 'Low-glare cool neutral' },
+          { name: 'Deep Slate', hex: '#3D4C5E', why: 'Gentle navy alternative' },
+          { name: 'Soft White', hex: '#F2F3F5', why: 'Crisp without starkness' }
+        ]
+      },
+      'Soft Neutral': {
+        desc: 'Balanced skin undertones let you bridge warm and cool palettes seamlessly—especially muted earth tones, navy, sage, and Cloud Dancer off-whites.',
+        swatches: [
+          { name: 'Cloud Dancer', hex: '#F4F2EC', why: 'Pantone 2026 foundation' },
+          { name: 'Sage Green', hex: '#7C907A', why: 'Versatile muted neutral' },
+          { name: 'Cocoa Taupe', hex: '#6F5B4E', why: 'Effortless grounding hue' },
+          { name: 'Evening Navy', hex: '#22314A', why: 'Pairs with warm & cool' },
+          { name: 'Sand Beige', hex: '#D4C5B0', why: 'Quiet luxury base' },
+          { name: 'Muted Burgundy', hex: '#7B343E', why: 'Balanced statement pop' }
+        ]
+      }
+    };
+
+    function getUserColorProfile() {
+      const skinHsl = rgbToHsl(...Object.values(hexToRgb(state.profile.skinHex)));
+      const hairHsl = rgbToHsl(...Object.values(hexToRgb(state.profile.hairHex)));
+      const skinUnder = getUndertone(skinHsl);
+      const hairUnder = getUndertone(hairHsl);
+      const lDiff = Math.abs(skinHsl.l - hairHsl.l);
+      const contrast = lDiff >= 42 ? 'High' : lDiff >= 24 ? 'Medium' : 'Low';
+      const skinDepth = skinHsl.l >= 74 ? 'Fair' : skinHsl.l >= 56 ? 'Light-Medium' : skinHsl.l >= 38 ? 'Medium-Tan' : 'Deep';
+      const hairDepth = hairHsl.l >= 60 ? 'Light' : hairHsl.l >= 32 ? 'Medium' : 'Dark';
+
+      let season = 'Soft Neutral';
+      if (skinUnder === 'Warm') {
+        season = contrast === 'High' || hairDepth === 'Dark' ? 'Warm Autumn' : 'Warm Spring';
+      } else if (skinUnder === 'Cool') {
+        season = contrast === 'High' ? 'Cool Winter' : 'Cool Summer';
+      } else if (hairUnder === 'Warm' && skinHsl.l < 65) {
+        season = 'Warm Autumn';
+      } else if (hairUnder === 'Cool' && contrast === 'High') {
+        season = 'Cool Winter';
+      }
+
+      return { skinHsl, hairHsl, skinUnder, hairUnder, skinDepth, hairDepth, contrast, season };
+    }
+
+    function scoreItemForUser(hex) {
+      const prof = getUserColorProfile();
+      const g = rgbToHsl(...Object.values(hexToRgb(hex)));
+      const gUnder = getUndertone(g);
+      let score = 78;
+      const reasons = [];
+
+      // Undertone harmony
+      if (gUnder === 'Neutral' || prof.skinUnder === 'Neutral' || prof.skinUnder === 'Balanced') {
+        score += 12;
+      } else if (gUnder === prof.skinUnder) {
+        score += 16;
+      } else {
+        score -= 22;
+        reasons.push(`${gUnder} undertone may clash with your ${prof.skinUnder} skin`);
+      }
+
+      // Contrast harmony
+      if (prof.contrast === 'High' && g.s <= 18 && g.l > 55 && g.l < 78) {
+        score -= 10;
+        reasons.push('Mid-tone wash may flatten your High contrast');
+      } else if (prof.contrast === 'Low' && g.s >= 65 && g.l <= 55) {
+        score -= 14;
+        reasons.push('Very saturated tone may overpower your Low contrast');
+      } else if (prof.season === 'Warm Autumn' && g.l <= 12 && g.s <= 10) {
+        score -= 10;
+        reasons.push('Stark black can feel harsher than deep espresso or navy');
+      } else if (prof.season === 'Cool Winter' && g.h >= 35 && g.h <= 62 && g.s >= 38 && g.l >= 55) {
+        score -= 14;
+        reasons.push('Warm yellow/mustard can dull Cool Winter clarity');
+      } else {
+        score += 4;
+      }
+
+      // Extra boost if close to user's seasonal swatch hues
+      const palette = SEASON_PALETTES[prof.season].swatches;
+      const minDist = Math.min(...palette.map(sw => {
+        const sHsl = rgbToHsl(...Object.values(hexToRgb(sw.hex)));
+        return Math.sqrt(Math.pow(hueDiff(g.h, sHsl.h) / 3.6, 2) + Math.pow((g.l - sHsl.l), 2) * 0.6);
+      }));
+      if (minDist <= 18) score += 8;
+
+      return {
+        score: Math.max(25, Math.min(99, Math.round(score))),
+        reason: reasons[0] || `Complements your ${prof.season} palette`
+      };
+    }
+
+    function drawSelfieCanvas(dataUrl, autoSample = false) {
+      const img = new Image();
+      img.onload = () => {
+        const wrap = document.getElementById('selfieCanvasWrap');
+        const canvas = document.getElementById('selfieCanvas');
+        wrap.classList.remove('hidden');
+        const maxW = 460;
+        const scale = Math.min(1, maxW / img.width);
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        if (autoSample) {
+          state.profile.hairHex = sampleCanvasRegion(canvas, Math.round(canvas.width * 0.5), Math.round(canvas.height * 0.18));
+          state.profile.skinHex = sampleCanvasRegion(canvas, Math.round(canvas.width * 0.5), Math.round(canvas.height * 0.48));
+          saveState();
+          renderProfile();
+          applyRackFilters();
+          renderRack();
+          showToast('Auto-sampled hair & skin! Tap anywhere on the photo to refine.');
+        }
+      };
+      img.src = dataUrl;
+    }
+
+    function sampleCanvasRegion(canvas, cx, cy) {
+      const ctx = canvas.getContext('2d');
+      const r = 5;
+      const x0 = Math.max(0, cx - r);
+      const y0 = Math.max(0, cy - r);
+      const w = Math.min(canvas.width - x0, r * 2);
+      const h = Math.min(canvas.height - y0, r * 2);
+      const data = ctx.getImageData(x0, y0, w, h).data;
+      let tr = 0, tg = 0, tb = 0, c = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        tr += data[i]; tg += data[i + 1]; tb += data[i + 2]; c++;
+      }
+      return c ? rgbToHex(tr / c, tg / c, tb / c) : '#808080';
+    }
+
+    function computeFitProfile() {
+      const m = state.profile.measurements;
+      const sh = Number(m.shoulders) || 0;
+      const ch = Number(m.chest) || 0;
+      const wa = Number(m.waist) || 0;
+      const hi = Number(m.hips) || 0;
+      if (!wa || (!sh && !ch && !hi)) return null;
+
+      const sRatio = sh ? +(sh / wa).toFixed(2) : null;
+      const wHRatio = hi ? +(wa / hi).toFixed(2) : null;
+      const chHiRatio = (ch && hi) ? +(ch / hi).toFixed(2) : null;
+
+      let shape = 'Balanced / Rectangle';
+      let tips = 'Clean straight lines, layered overshirts, and crisp 2026 monochrome pairings frame your proportions cleanly.';
+
+      if (sRatio && sRatio >= 1.38 && (!hi || sh >= hi * 1.08)) {
+        shape = 'Inverted Triangle';
+        tips = 'Balance broader shoulders with wider-leg or straight-fit trousers, textured bottoms, and relaxed draped tops rather than heavy shoulder padding.';
+      } else if (wHRatio && wHRatio <= 0.78 && chHiRatio && chHiRatio >= 0.92 && chHiRatio <= 1.08) {
+        shape = 'Hourglass / Balanced';
+        tips = 'Highlight your natural waist with tucked roll-necks, cropped jackets, oval-buckle belts, and mid-rise tailored pants.';
+      } else if (hi && (ch || sh) && hi > Math.max(ch, sh) * 1.06) {
+        shape = 'Triangle / Pear';
+        tips = 'Draw focus upward with structured outerwear, Cloud Dancer bright tops, or statement collars paired with dark-wash bottoms.';
+      } else if (wHRatio && wHRatio >= 0.94) {
+        shape = 'Relaxed Midsection / Oval';
+        tips = 'Elongate vertically with open structured jackets, tonal monochrome columns, and breathable mid-rise trousers.';
+      }
+
+      return { shape, tips, ratios: `W/H: ${wHRatio ?? '—'} · S/W: ${sRatio ?? '—'}` };
+    }
+
+    function renderProfile() {
+      const prof = getUserColorProfile();
+      document.getElementById('skinColorInput').value = state.profile.skinHex;
+      document.getElementById('hairColorInput').value = state.profile.hairHex;
+      document.getElementById('skinSummary').textContent = `${prof.skinDepth} · ${prof.skinUnder} undertone`;
+      document.getElementById('hairSummary').textContent = `${prof.hairDepth} · ${prof.hairUnder} tone`;
+      document.getElementById('contrastBadge').textContent = `${prof.contrast} Contrast`;
+      document.getElementById('seasonTitle').textContent = prof.season;
+      document.getElementById('seasonDesc').textContent = SEASON_PALETTES[prof.season].desc;
+
+      // Pick mode styling
+      document.getElementById('pickModeSkin').className = `px-3 py-1 rounded-lg font-medium transition ${state.profile.pickMode === 'skin' ? 'bg-amber-500 text-stone-950 font-semibold' : 'text-muted hover:text-ink'}`;
+      document.getElementById('pickModeHair').className = `px-3 py-1 rounded-lg font-medium transition ${state.profile.pickMode === 'hair' ? 'bg-amber-500 text-stone-950 font-semibold' : 'text-muted hover:text-ink'}`;
+
+      // Measurements inputs
+      const unit = state.profile.unit || 'cm';
+      document.getElementById('unitCmBtn').className = `px-2.5 py-1 rounded-lg transition ${unit === 'cm' ? 'bg-amber-500 text-stone-950 font-semibold' : 'text-muted hover:text-ink'}`;
+      document.getElementById('unitInBtn').className = `px-2.5 py-1 rounded-lg transition ${unit === 'in' ? 'bg-amber-500 text-stone-950 font-semibold' : 'text-muted hover:text-ink'}`;
+      document.querySelectorAll('.m-unit').forEach(el => { el.textContent = unit; });
+      const m = state.profile.measurements;
+      document.getElementById('mHeight').value = m.height ?? '';
+      document.getElementById('mShoulders').value = m.shoulders ?? '';
+      document.getElementById('mChest').value = m.chest ?? '';
+      document.getElementById('mWaist').value = m.waist ?? '';
+      document.getElementById('mHips').value = m.hips ?? '';
+
+      const fit = state.profile.hasMeasured ? computeFitProfile() : null;
+      if (fit) {
+        document.getElementById('fitShapeTitle').textContent = fit.shape;
+        document.getElementById('fitRatiosText').textContent = fit.ratios;
+        document.getElementById('fitShapeTips').textContent = fit.tips;
+      }
+
+      // Suggested new colors to add (compare season palette against current wardrobe)
+      const swatches = SEASON_PALETTES[prof.season].swatches;
+      const itemHsls = state.items.map(it => rgbToHsl(...Object.values(hexToRgb(it.color))));
+      document.getElementById('suggestedColorsGrid').innerHTML = swatches.map(sw => {
+        const sHsl = rgbToHsl(...Object.values(hexToRgb(sw.hex)));
+        const alreadyHave = itemHsls.some(ih => Math.sqrt(Math.pow(hueDiff(ih.h, sHsl.h) / 3.5, 2) + Math.pow((ih.l - sHsl.l) * 0.8, 2)) <= 16);
+        return `
+          <div class="rounded-2xl border ${alreadyHave ? 'border-emerald-700/50 bg-emerald-950/30' : 'border-line bg-wall/50'} p-3 flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl border border-stone-700 shadow-sm shrink-0" style="background:${sw.hex}"></span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold text-ink truncate">${sw.name}</span>
+                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full ${alreadyHave ? 'bg-emerald-900/60 text-emerald-300' : 'bg-amber-100 text-amber-200'}">${alreadyHave ? 'OWNED' : 'ADD'}</span>
+              </div>
+              <p class="text-[11px] text-muted truncate">${sw.why}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Suggested removals (lowest personal match items not manually kept)
+      const keptSet = new Set(state.profile.keptClashingIds || []);
+      const audited = state.items
+        .map(it => ({ item: it, audit: scoreItemForUser(it.color) }))
+        .filter(x => x.audit.score < 74 && !keptSet.has(x.item.id))
+        .sort((a, b) => a.audit.score - b.audit.score);
+
+      document.getElementById('removalCountBadge').textContent = audited.length;
+      document.getElementById('auditJumpLabel').textContent = audited.length ? `${audited.length} Removal Tip${audited.length > 1 ? 's' : ''}` : 'Closet Harmonized';
+
+      const remList = document.getElementById('removalSuggestionsList');
+      if (!audited.length) {
+        remList.innerHTML = `<div class="rounded-2xl bg-emerald-950/35 border border-emerald-700/40 p-4 text-xs text-emerald-200 flex items-center gap-2"><i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i><span>All your current articles harmonize well with your <strong>${prof.season}</strong> profile!</span></div>`;
+      } else {
+        remList.innerHTML = audited.map(({ item, audit }) => `
+          <div class="rounded-2xl border border-line bg-wall/50 p-3 flex items-center gap-3">
+            <div class="w-12 h-14 rounded-xl bg-surface border border-line flex items-center justify-center p-1 shrink-0 overflow-hidden">
+              <img src="${item.image}" alt="${item.name}" class="${item.isSample ? 'max-w-full max-h-full object-contain' : 'w-full h-full object-cover rounded-lg'}" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full border border-stone-700 shrink-0" style="background:${item.color}"></span>
+                <span class="text-xs font-semibold text-ink truncate">${item.name}</span>
+                <span class="text-[10px] font-bold text-red-400 ml-auto shrink-0">${audit.score}% match</span>
+              </div>
+              <p class="text-[11px] text-muted leading-snug mt-0.5">${audit.reason}</p>
+              <div class="flex items-center gap-2 mt-2">
+                <button data-audit-remove="${item.id}" class="audit-rm-btn px-2.5 py-1 rounded-lg bg-red-600 text-stone-100 text-[10px] font-semibold hover:bg-red-700 transition">Remove from Closet</button>
+                <button data-audit-keep="${item.id}" class="audit-keep-btn px-2.5 py-1 rounded-lg bg-surface border border-line text-[10px] font-medium text-ink hover:bg-stone-800 transition">Keep Anyway</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+      refreshIcons();
+    }
+
+
+    /* ============================================================
+       INBUILT CAMERA GARMENT SCANNER
+       ============================================================ */
+    const scanner = {
+      stream: null,
+      facingMode: 'environment',
+      activeCat: 'Top',
+      activeLabel: 'Tops',
+      captured: []
+    };
+
+    function stopScannerCamera() {
+      if (scanner.stream) {
+        scanner.stream.getTracks().forEach(t => t.stop());
+        scanner.stream = null;
+      }
+      const video = document.getElementById('scannerVideo');
+      if (video) video.srcObject = null;
+    }
+
+    async function startScannerCamera() {
+      stopScannerCamera();
+      const fallback = document.getElementById('scannerFallback');
+      const reticle = document.getElementById('scannerReticle');
+      const video = document.getElementById('scannerVideo');
+      const status = document.getElementById('scannerStatusText');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        fallback.classList.remove('hidden');
+        reticle.classList.add('hidden');
+        status.textContent = 'Use gallery upload or enable camera';
+        return;
+      }
+
+      try {
+        status.textContent = 'Starting camera…';
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: scanner.facingMode }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+          audio: false
+        });
+        scanner.stream = stream;
+        video.srcObject = stream;
+        fallback.classList.add('hidden');
+        reticle.classList.remove('hidden');
+        status.textContent = 'Frame garment inside brackets & tap shutter';
+      } catch (err) {
+        fallback.classList.remove('hidden');
+        reticle.classList.add('hidden');
+        status.textContent = 'Camera blocked — upload from gallery';
+      }
+      refreshIcons();
+    }
+
+    function updateScannerCategoryUI() {
+      document.getElementById('scannerActiveCatLabel').textContent = scanner.activeLabel;
+      document.querySelectorAll('.scan-cat-btn').forEach(btn => {
+        const active = btn.dataset.scanCat === scanner.activeCat;
+        btn.className = `scan-cat-btn py-2 px-1 rounded-xl text-xs transition ${
+          active
+            ? 'font-semibold bg-amber-500 text-stone-950 border border-amber-400 shadow-sm'
+            : 'font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60'
+        }`;
+      });
+    }
+
+    function renderScannerStrip() {
+      const wrap = document.getElementById('scannerStripWrap');
+      const doneBtn = document.getElementById('scannerDoneBtn');
+      const badge = document.getElementById('scannerDoneBadge');
+      const count = scanner.captured.length;
+
+      doneBtn.disabled = count === 0;
+      if (count > 0) {
+        badge.classList.remove('hidden');
+        badge.textContent = count;
+        wrap.classList.remove('hidden');
+        wrap.innerHTML = scanner.captured.map(it => `
+          <div class="relative shrink-0 w-14 h-16 rounded-xl bg-stone-900 border border-stone-700 overflow-hidden">
+            <img src="${it.image}" alt="${it.name}" class="w-full h-full object-cover" />
+            <span class="absolute bottom-0 inset-x-0 bg-black/75 text-[8px] text-amber-200 font-semibold text-center truncate px-0.5 py-0.5">${it.category}</span>
+            <button data-scan-rm="${it.id}" type="button" class="scan-rm-btn absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/80 text-stone-200 flex items-center justify-center text-[9px]">×</button>
+          </div>
+        `).join('');
+      } else {
+        badge.classList.add('hidden');
+        wrap.classList.add('hidden');
+        wrap.innerHTML = '';
+      }
+    }
+
+    async function openScanner() {
+      scanner.captured = [];
+      scanner.activeCat = 'Top';
+      scanner.activeLabel = 'Tops';
+      document.getElementById('scannerModal').classList.remove('hidden');
+      updateScannerCategoryUI();
+      renderScannerStrip();
+      refreshIcons();
+      await startScannerCamera();
+    }
+
+    function closeScanner() {
+      stopScannerCamera();
+      document.getElementById('scannerModal').classList.add('hidden');
+    }
+
+    async function captureFromScanner() {
+      if (!scanner.stream) {
+        // Fallback: open gallery picker if camera isn't active
+        document.getElementById('bulkFileInput').click();
+        return;
+      }
+      const video = document.getElementById('scannerVideo');
+      const canvas = document.getElementById('scannerCaptureCanvas');
+      if (!video.videoWidth || !video.videoHeight) return;
+
+      const maxDim = 900;
+      const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+      canvas.width = Math.round(video.videoWidth * scale);
+      canvas.height = Math.round(video.videoHeight * scale);
+      canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const flash = document.getElementById('scannerFlash');
+      flash.style.opacity = '0.75';
+      setTimeout(() => { flash.style.opacity = '0'; }, 120);
+
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      const dominantColor = await extractDominantColor(dataUrl);
+      const cName = describeColor(dominantColor);
+
+      scanner.captured.push({
+        id: 'scan_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name: `${cName} ${scanner.activeCat}`,
+        category: scanner.activeCat,
+        color: dominantColor,
+        formality: 'Casual',
+        season: 'All-Season',
+        image: dataUrl,
+        isSample: false
+      });
+
+      renderScannerStrip();
+      showToast(`Captured ${cName} ${scanner.activeCat}`);
+    }
+
+    async function finishScanner() {
+      if (!scanner.captured.length) {
+        closeScanner();
+        return;
+      }
+      const batch = [...scanner.captured];
+      closeScanner();
+
+      if (state.hasCompletedSetup) {
+        state.items.unshift(...batch);
+        saveState();
+        await runAnalysisPipeline(batch);
+      } else {
+        state.staging.push(...batch);
+        renderStaging();
+        showToast(`Added ${batch.length} scanned article${batch.length > 1 ? 's' : ''}`);
+        const hasTop = state.staging.some(i => i.category === 'Top');
+        const hasBottom = state.staging.some(i => i.category === 'Bottom');
+        if (hasTop && hasBottom) {
+          state.items = [...state.staging];
+          state.staging = [];
+          await runAnalysisPipeline(state.items);
+        }
+      }
+    }
+
+
+    /* ============================================================
+       MISSING CLOSET RECOMMENDATIONS & AMAZON POSTERS
+       ============================================================ */
+    function buildMissingRecommendations() {
+      const prof = getUserColorProfile();
+      const catsCount = { Top: 0, Bottom: 0, Outerwear: 0, Shoes: 0, Accessory: 0 };
+      state.items.forEach(i => { catsCount[i.category] = (catsCount[i.category] || 0) + 1; });
+
+      const itemHsls = state.items.map(it => ({
+        cat: it.category,
+        hsl: rgbToHsl(...Object.values(hexToRgb(it.color)))
+      }));
+
+      const hasSimilar = (cat, hex) => {
+        const target = rgbToHsl(...Object.values(hexToRgb(hex)));
+        return itemHsls.some(x =>
+          x.cat === cat &&
+          Math.sqrt(Math.pow(hueDiff(x.hsl.h, target.h) / 3.6, 2) + Math.pow((x.hsl.l - target.l) * 0.85, 2)) <= 17
+        );
+      };
+
+      const catalog = [
+        // Category-filling essentials + 2026 trends
+        { title: 'Cloud White Oxford Shirt', category: 'Top', hex: '#F5F4F0', shape: 'shirt', boost: '+18%', why: 'Pantone 2026 Cloud Dancer canvas — pairs effortlessly with almost every bottom.' },
+        { title: 'Dark-Wash Straight Jeans', category: 'Bottom', hex: '#1E2A44', shape: 'pants', boost: '+16%', why: '2026 denim staple that elevates casual and smart-casual outfits alike.' },
+        { title: 'Burnt Sienna Field Jacket', category: 'Outerwear', hex: '#9E4B2B', shape: 'jacket', boost: '+15%', why: 'Adds rich earthy 2026 layering and warm contrast over neutrals.' },
+        { title: 'Alexandrite Teal Knit Sweater', category: 'Top', hex: '#176B73', shape: 'sweater', boost: '+17%', why: 'Features 2026’s standout Transformative Teal accent shade.' },
+        { title: 'Espresso Tailored Trousers', category: 'Bottom', hex: '#463024', shape: 'pants', boost: '+14%', why: 'Grounded cocoa brown alternative to black for quiet-luxury outfits.' },
+        { title: 'Butter Yellow Relaxed Tee', category: 'Top', hex: '#F2E29C', shape: 'tee', boost: '+12%', why: 'Key 2026 soft neutral that brightens dark-wash and earthy bottoms.' },
+        { title: 'Charcoal Overcoat', category: 'Outerwear', hex: '#383A40', shape: 'jacket', boost: '+15%', why: 'Sharp 90s minimalist outer layer that ties formal and casual looks together.' },
+        { title: 'White Minimal Court Sneakers', category: 'Shoes', hex: '#F3F3F1', shape: 'shoes', boost: '+16%', why: 'Ultra-versatile everyday anchor that softens tailored trousers and denim.' },
+        { title: 'Cocoa Leather Loafers', category: 'Shoes', hex: '#4B2E22', shape: 'shoes', boost: '+13%', why: 'Instantly upgrades smart-casual and evening combinations.' },
+        { title: 'Canvas Minimalist Tote Bag', category: 'Accessory', hex: '#E6DEC8', shape: 'bag', boost: '+10%', why: 'Completes the silhouette with effortless neutral texture.' },
+        { title: 'Sage Green Linen Shirt', category: 'Top', hex: '#7D9278', shape: 'shirt', boost: '+12%', why: 'Breathable earthy neutral that balances warm and cool wardrobes.' },
+        { title: 'Sand Wide-Leg Chinos', category: 'Bottom', hex: '#D4C5B0', shape: 'pants', boost: '+13%', why: 'Light neutral bottom for crisp light-over-dark or tonal monochrome pairings.' }
+      ];
+
+      // Add top 2 personal seasonal palette recommendations as high-priority posters
+      const seasonSwatches = (SEASON_PALETTES[prof.season]?.swatches || []).slice(0, 3);
+      seasonSwatches.forEach((sw, idx) => {
+        const cat = idx === 0 ? 'Top' : idx === 1 ? 'Outerwear' : 'Bottom';
+        const noun = cat === 'Top' ? 'Crewneck Top' : cat === 'Outerwear' ? 'Overshirt Jacket' : 'Tailored Trousers';
+        const shape = cat === 'Top' ? 'sweater' : cat === 'Outerwear' ? 'jacket' : 'pants';
+        catalog.unshift({
+          title: `${sw.name} ${noun}`,
+          category: cat,
+          hex: sw.hex,
+          shape,
+          boost: '+20%',
+          why: `Top ${prof.season} match for your skin & hair (${sw.why.toLowerCase()}).`,
+          personalPick: true
+        });
+      });
+
+      const missing = [];
+      for (const rec of catalog) {
+        if (hasSimilar(rec.category, rec.hex)) continue;
+        // Prioritize genuinely missing categories and personal palette picks
+        const catGapBonus = (catsCount[rec.category] || 0) === 0 ? 30 : (catsCount[rec.category] || 0) === 1 ? 15 : 0;
+        const personalBonus = rec.personalPick ? 20 : 0;
+        const userScore = scoreItemForUser(rec.hex).score;
+        missing.push({
+          ...rec,
+          priority: catGapBonus + personalBonus + userScore * 0.4,
+          amazonUrl: `https://www.amazon.in/s?k=${encodeURIComponent(rec.title)}`
+        });
+      }
+
+      missing.sort((a, b) => b.priority - a.priority);
+      return missing.slice(0, 8);
+    }
+
+    function renderMissingScreen() {
+      const prof = getUserColorProfile();
+      const recs = buildMissingRecommendations();
+      const badge = document.getElementById('missingTabBadge');
+      if (badge) badge.textContent = recs.length;
+
+      const seasonTag = document.getElementById('missingSheetSeasonTag');
+      if (seasonTag) seasonTag.textContent = `Tailored for ${prof.season} · 2026 Trends`;
+
+      const grid = document.getElementById('missingPostersGrid');
+      if (!grid) return;
+
+      grid.innerHTML = recs.map((r, idx) => {
+        const tilt = idx % 3 === 0 ? '-rotate-1' : idx % 3 === 1 ? 'rotate-1' : '-rotate-0.5';
+        return `
+          <a href="${r.amazonUrl}" target="_blank" rel="noopener noreferrer" class="missing-poster block rounded-xl p-4 pt-5 flex flex-col gap-2.5 ${tilt}">
+            <!-- Brass Thumbtack / Pin -->
+            <div class="w-4 h-4 rounded-full bg-gradient-to-br from-amber-300 via-amber-600 to-stone-900 border border-stone-800 shadow-md absolute -top-2 left-1/2 -translate-x-1/2"></div>
+
+            <!-- Classic MISSING Banner -->
+            <div class="border-y-2 border-red-800/85 py-1 text-center">
+              <div class="missing-stamp text-xl font-black text-red-800 leading-none">MISSING</div>
+              <div class="text-[8px] font-bold tracking-[0.22em] text-stone-700 mt-0.5 uppercase">Have you seen this piece?</div>
+            </div>
+
+            <!-- Garment Portrait Frame -->
+            <div class="relative aspect-[4/3] rounded-lg bg-[#FDF9F0] border-2 border-stone-800/20 flex items-center justify-center p-2 overflow-hidden">
+              <img src="${makeSvgGarment(r.shape, r.hex)}" alt="${r.title}" class="max-w-full max-h-full object-contain drop-shadow-md" />
+              <span class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full border border-stone-500 shadow-sm" style="background:${r.hex}" title="${describeColor(r.hex)}"></span>
+              <span class="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-stone-900/85 text-amber-200 text-[9px] font-bold uppercase tracking-wider">${r.category}</span>
+            </div>
+
+            <!-- Details -->
+            <div class="space-y-1 flex-1">
+              <h3 class="text-sm font-bold text-stone-900 leading-snug">${r.title}</h3>
+              <p class="text-[11px] text-stone-700 leading-snug">${r.why}</p>
+            </div>
+
+            <!-- Footer Reward + Amazon Buy Action -->
+            <div class="pt-2 border-t border-dashed border-stone-500/50 flex items-center justify-between gap-2">
+              <span class="text-[10px] font-extrabold tracking-wider text-red-800 uppercase">Reward: ${r.boost}</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-stone-900 text-amber-300 text-[10px] font-semibold">
+                Amazon <i data-lucide="external-link" class="w-3 h-3"></i>
+              </span>
+            </div>
+          </a>
+        `;
+      }).join('');
+      refreshIcons();
+    }
+
+    function openMissingSheet() {
+      renderMissingScreen();
+      const sheet = document.getElementById('missingSheet');
+      sheet.classList.add('open');
+      sheet.setAttribute('aria-hidden', 'false');
+    }
+
+    function closeMissingSheet() {
+      const sheet = document.getElementById('missingSheet');
+      sheet.classList.remove('open');
+      sheet.setAttribute('aria-hidden', 'true');
+    }
+
+    function bindEvents() {
+      const bulkInput = document.getElementById('bulkFileInput');
+      const addInput = document.getElementById('addArticleInput');
+
+      // Stage 1: Bulk upload
+      document.getElementById('bulkBrowseBtn').addEventListener('click', openScanner);
+      document.getElementById('addMoreStagingBtn').addEventListener('click', () => bulkInput.click());
+      document.getElementById('bulkDropZone').addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        bulkInput.click();
+      });
+      const zone = document.getElementById('bulkDropZone');
+      zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('drop-active'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('drop-active'));
+      zone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        zone.classList.remove('drop-active');
+        const items = await parseFiles(e.dataTransfer.files);
+        state.staging.push(...items);
+        renderStaging();
+      });
+
+      bulkInput.addEventListener('change', async (e) => {
+        const items = await parseFiles(e.target.files);
+        state.staging.push(...items);
+        bulkInput.value = '';
+        renderStaging();
+      });
+
+      document.getElementById('loadSampleLinkBtn').addEventListener('click', () => {
+        state.staging = createDemoItems();
+        renderStaging();
+        showToast('Loaded 13 demo garments — click Analyze & Hang Outfits');
+      });
+
+      document.getElementById('clearStagingBtn').addEventListener('click', () => {
+        state.staging = [];
+        renderStaging();
+      });
+
+      document.getElementById('stagingGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('.rm-stage-btn');
+        if (!btn) return;
+        state.staging = state.staging.filter(i => i.id !== btn.dataset.rmStage);
+        renderStaging();
+      });
+
+      document.getElementById('stagingGrid').addEventListener('change', (e) => {
+        const sel = e.target.closest('.stage-cat-sel');
+        if (!sel) return;
+        const item = state.staging.find(i => i.id === sel.dataset.catStage);
+        if (item) { item.category = sel.value; renderStaging(); }
+      });
+
+      document.getElementById('startAnalysisBtn').addEventListener('click', () => {
+        if (!state.staging.length) return;
+        state.items = [...state.staging];
+        state.staging = [];
+        runAnalysisPipeline(state.items);
+      });
+
+      // App Navigation
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          showStage('app');
+          if (state.activeTab === 'rack') renderRack();
+          if (state.activeTab === 'wardrobe') renderWardrobe();
+          if (state.activeTab === 'lookbook') renderLookbook();
+          if (state.activeTab === 'profile') renderProfile();
+        });
+      });
+
+      // Add New Article anytime after setup
+      ['headerAddBtn', 'wardrobeAddBtn'].forEach(id => {
+        document.getElementById(id).addEventListener('click', () => addInput.click());
+      });
+      addInput.addEventListener('change', async (e) => {
+        const added = await parseFiles(e.target.files);
+        addInput.value = '';
+        if (!added.length) return;
+        state.items.unshift(...added);
+        saveState();
+        showToast(`Added ${added.length} new article${added.length > 1 ? 's' : ''} — updating outfit line!`);
+        await runAnalysisPipeline(added);
+      });
+
+      // Clothesline scroll buttons
+      document.getElementById('rackLeftBtn').addEventListener('click', () => {
+        document.getElementById('clotheslineScroll').scrollBy({ left: -420, behavior: 'smooth' });
+      });
+      document.getElementById('rackRightBtn').addEventListener('click', () => {
+        document.getElementById('clotheslineScroll').scrollBy({ left: 420, behavior: 'smooth' });
+      });
+
+      // Filters
+      document.getElementById('trendFilterBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('.trend-pill');
+        if (!btn) return;
+        state.trendFilter = btn.dataset.trend;
+        applyRackFilters();
+        renderRack();
+      });
+
+      document.getElementById('rackOccasion').addEventListener('change', (e) => {
+        state.occasionFilter = e.target.value;
+        applyRackFilters();
+        renderRack();
+      });
+
+      document.getElementById('resetRackFilterBtn').addEventListener('click', () => {
+        state.trendFilter = 'All';
+        state.occasionFilter = 'Any';
+        applyRackFilters();
+        renderRack();
+      });
+
+      document.getElementById('rerunAlgoBtn').addEventListener('click', () => {
+        if (state.items.length) runAnalysisPipeline(state.items);
+      });
+
+      // Select outfit hanging on string
+      document.getElementById('clotheslineTrack').addEventListener('click', (e) => {
+        const cluster = e.target.closest('.outfit-cluster');
+        if (!cluster) return;
+        state.selectedOutfitId = cluster.dataset.outfitId;
+        renderRack();
+      });
+
+      // Save outfit
+      document.getElementById('inspSaveBtn').addEventListener('click', () => {
+        const outfit = state.filteredOutfits.find(o => o.id === state.selectedOutfitId);
+        if (!outfit) return;
+        const i = state.savedOutfits.findIndex(s => s.id === outfit.id);
+        if (i >= 0) {
+          state.savedOutfits.splice(i, 1);
+          showToast('Removed from Saved Outfits');
+        } else {
+          state.savedOutfits.unshift({ ...outfit, savedAt: Date.now() });
+          showToast('Saved outfit!');
+        }
+        saveState();
+        document.getElementById('savedBadge').textContent = state.savedOutfits.length;
+        renderInspector();
+      });
+
+      // Wardrobe interactions
+      document.getElementById('wardrobeFilterBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('.w-cat-btn');
+        if (!btn) return;
+        state.wardrobeCatFilter = btn.dataset.cat;
+        renderWardrobe();
+      });
+
+      document.getElementById('wardrobeGrid').addEventListener('click', (e) => {
+        const card = e.target.closest('.w-item-card');
+        if (card) openEdit(card.dataset.editId);
+      });
+
+      document.getElementById('reuploadAllBtn').addEventListener('click', () => {
+        state.hasCompletedSetup = false;
+        state.items = [];
+        state.staging = [];
+        state.outfits = [];
+        state.filteredOutfits = [];
+        state.savedOutfits = [];
+        saveState();
+        renderStaging();
+        showStage('upload');
+      });
+
+      // Lookbook interactions
+      document.getElementById('savedGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('.rm-saved-btn');
+        if (!btn) return;
+        state.savedOutfits = state.savedOutfits.filter(s => s.id !== btn.dataset.rmSaved);
+        saveState();
+        document.getElementById('savedBadge').textContent = state.savedOutfits.length;
+        renderLookbook();
+      });
+
+      document.getElementById('clearSavedBtn').addEventListener('click', () => {
+        state.savedOutfits = [];
+        saveState();
+        document.getElementById('savedBadge').textContent = 0;
+        renderLookbook();
+      });
+
+
+      // Profile / Hair & Skin Analyzer events
+      document.getElementById('uploadSelfieBtn').addEventListener('click', () => {
+        document.getElementById('profilePhotoInput').click();
+      });
+      document.getElementById('profilePhotoInput').addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.profile.photoDataUrl = reader.result;
+          drawSelfieCanvas(reader.result, true);
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('pickModeSkin').addEventListener('click', () => {
+        state.profile.pickMode = 'skin';
+        renderProfile();
+      });
+      document.getElementById('pickModeHair').addEventListener('click', () => {
+        state.profile.pickMode = 'hair';
+        renderProfile();
+      });
+
+      document.getElementById('selfieCanvas').addEventListener('click', (e) => {
+        const canvas = e.currentTarget;
+        const rect = canvas.getBoundingClientRect();
+        const x = Math.round(((e.clientX - rect.left) / rect.width) * canvas.width);
+        const y = Math.round(((e.clientY - rect.top) / rect.height) * canvas.height);
+        const hex = sampleCanvasRegion(canvas, x, y);
+        if (state.profile.pickMode === 'skin') state.profile.skinHex = hex;
+        else state.profile.hairHex = hex;
+        saveState();
+        renderProfile();
+        applyRackFilters();
+        renderRack();
+        showToast(`Sampled ${state.profile.pickMode} color: ${hex.toUpperCase()}`);
+      });
+
+      document.getElementById('skinColorInput').addEventListener('input', (e) => {
+        state.profile.skinHex = e.target.value;
+        saveState();
+        renderProfile();
+        applyRackFilters();
+        renderRack();
+      });
+      document.getElementById('hairColorInput').addEventListener('input', (e) => {
+        state.profile.hairHex = e.target.value;
+        saveState();
+        renderProfile();
+        applyRackFilters();
+        renderRack();
+      });
+
+      // Measurements events
+      const switchUnit = (nextUnit) => {
+        if (state.profile.unit === nextUnit) return;
+        const factor = nextUnit === 'in' ? 1 / 2.54 : 2.54;
+        const m = state.profile.measurements;
+        ['height', 'shoulders', 'chest', 'waist', 'hips'].forEach(k => {
+          if (m[k]) m[k] = +(Number(m[k]) * factor).toFixed(1);
+        });
+        state.profile.unit = nextUnit;
+        saveState();
+        renderProfile();
+      };
+      document.getElementById('unitCmBtn').addEventListener('click', () => switchUnit('cm'));
+      document.getElementById('unitInBtn').addEventListener('click', () => switchUnit('in'));
+
+      document.getElementById('calcFitBtn').addEventListener('click', () => {
+        state.profile.measurements = {
+          height: parseFloat(document.getElementById('mHeight').value) || 0,
+          shoulders: parseFloat(document.getElementById('mShoulders').value) || 0,
+          chest: parseFloat(document.getElementById('mChest').value) || 0,
+          waist: parseFloat(document.getElementById('mWaist').value) || 0,
+          hips: parseFloat(document.getElementById('mHips').value) || 0
+        };
+        state.profile.hasMeasured = true;
+        saveState();
+        renderProfile();
+        showToast('Updated your fit & proportion profile');
+      });
+
+      document.getElementById('openAuditJumpBtn').addEventListener('click', () => {
+        document.getElementById('closetAuditSection').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      document.getElementById('removalSuggestionsList').addEventListener('click', (e) => {
+        const rmBtn = e.target.closest('.audit-rm-btn');
+        const keepBtn = e.target.closest('.audit-keep-btn');
+        if (rmBtn) {
+          const id = rmBtn.dataset.auditRemove;
+          state.items = state.items.filter(i => i.id !== id);
+          saveState();
+          applyRackFilters();
+          renderWardrobe();
+          renderRack();
+          renderProfile();
+          document.getElementById('wardrobeBadge').textContent = state.items.length;
+          showToast('Article removed & clothesline refreshed');
+        } else if (keepBtn) {
+          const id = keepBtn.dataset.auditKeep;
+          state.profile.keptClashingIds = [...new Set([...(state.profile.keptClashingIds || []), id])];
+          saveState();
+          renderProfile();
+          showToast('Kept in wardrobe');
+        }
+      });
+
+
+      // Floating Closet Drawer & Overhead Lamp events
+      document.getElementById('floatingClosetBtn').addEventListener('click', openClosetDrawer);
+      document.getElementById('closeClosetModal').addEventListener('click', closeClosetDrawer);
+      document.getElementById('closetModal').addEventListener('click', (e) => {
+        if (e.target.id === 'closetModal') closeClosetDrawer();
+      });
+      document.getElementById('closetAddBtn').addEventListener('click', () => {
+        closeClosetDrawer();
+        addInput.click();
+      });
+      document.getElementById('closetRackBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('.closet-hanger-btn');
+        if (!btn) return;
+        closeClosetDrawer();
+        openEdit(btn.dataset.closetEdit);
+      });
+      const lampBtn = document.getElementById('lampShuffleBtn');
+      if (lampBtn) lampBtn.addEventListener('click', spotlightRandomOutfit);
+
+
+      // Inbuilt Camera Scanner controls
+      document.getElementById('closeScannerBtn').addEventListener('click', closeScanner);
+      document.getElementById('scannerFlipBtn').addEventListener('click', () => {
+        scanner.facingMode = scanner.facingMode === 'environment' ? 'user' : 'environment';
+        startScannerCamera();
+      });
+      document.getElementById('scannerCatBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('.scan-cat-btn');
+        if (!btn) return;
+        scanner.activeCat = btn.dataset.scanCat;
+        scanner.activeLabel = btn.dataset.scanLabel;
+        updateScannerCategoryUI();
+      });
+      document.getElementById('scannerShutterBtn').addEventListener('click', captureFromScanner);
+      document.getElementById('scannerDoneBtn').addEventListener('click', finishScanner);
+      document.getElementById('scannerGalleryBtn').addEventListener('click', () => {
+        closeScanner();
+        bulkInput.click();
+      });
+      document.getElementById('scannerFallbackUploadBtn').addEventListener('click', () => {
+        closeScanner();
+        bulkInput.click();
+      });
+      document.getElementById('scannerStripWrap').addEventListener('click', (e) => {
+        const btn = e.target.closest('.scan-rm-btn');
+        if (!btn) return;
+        scanner.captured = scanner.captured.filter(i => i.id !== btn.dataset.scanRm);
+        renderScannerStrip();
+      });
+
+
+      // Pull-Up "MISSING" Second Screen events (click + swipe/drag up)
+      const pullTab = document.getElementById('missingPullTab');
+      const closeSheetBtn = document.getElementById('closeMissingSheetBtn');
+      const sheetHandle = document.getElementById('missingSheetHandle');
+
+      let dragStartY = null;
+      pullTab.addEventListener('pointerdown', (e) => { dragStartY = e.clientY; });
+      pullTab.addEventListener('pointermove', (e) => {
+        if (dragStartY !== null && dragStartY - e.clientY > 28) {
+          dragStartY = null;
+          openMissingSheet();
+        }
+      });
+      pullTab.addEventListener('pointerup', () => { dragStartY = null; });
+      pullTab.addEventListener('click', openMissingSheet);
+
+      closeSheetBtn.addEventListener('click', closeMissingSheet);
+      let closeStartY = null;
+      sheetHandle.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        closeStartY = e.clientY;
+      });
+      sheetHandle.addEventListener('pointermove', (e) => {
+        if (closeStartY !== null && e.clientY - closeStartY > 45) {
+          closeStartY = null;
+          closeMissingSheet();
+        }
+      });
+      sheetHandle.addEventListener('pointerup', () => { closeStartY = null; });
+
+      // Edit Modal
+      document.getElementById('closeEditModal').addEventListener('click', closeEdit);
+      document.getElementById('cancelEditBtn').addEventListener('click', closeEdit);
+      document.getElementById('editColor').addEventListener('input', (e) => {
+        const h = e.target.value;
+        document.getElementById('editColorText').textContent = `${describeColor(h)} (${h.toUpperCase()})`;
+      });
+      document.getElementById('saveArticleBtn').addEventListener('click', () => {
+        const it = state.items.find(x => x.id === state.editingId);
+        if (!it) return;
+        it.name = document.getElementById('editName').value.trim() || it.name;
+        it.color = document.getElementById('editColor').value;
+        it.category = document.getElementById('editCat').value;
+        it.formality = document.getElementById('editStyle').value;
+        it.season = document.getElementById('editSeason').value;
+        saveState();
+        closeEdit();
+        applyRackFilters();
+        updateClosetFloatCount();
+        renderMissingScreen();
+        renderWardrobe();
+        renderRack();
+        showToast('Article updated & clothesline refreshed');
+      });
+      document.getElementById('deleteArticleBtn').addEventListener('click', () => {
+        state.items = state.items.filter(x => x.id !== state.editingId);
+        saveState();
+        closeEdit();
+        if (state.items.length < 2) {
+          state.hasCompletedSetup = false;
+          showStage('upload');
+          return;
+        }
+        applyRackFilters();
+        updateClosetFloatCount();
+        renderMissingScreen();
+        renderWardrobe();
+        renderRack();
+        showToast('Article removed');
+      });
+    }
+
+    // Boot
+    loadState();
+    bindEvents();
+    if (state.hasCompletedSetup) {
+      applyRackFilters();
+      showStage('app');
+      renderRack();
+      renderWardrobe();
+      renderLookbook();
+    } else {
+      showStage('upload');
+    }
+    renderWelcomeHangers();
+    updateClosetFloatCount();
+    renderMissingScreen();
+    if (state.hasCompletedSetup && state.filteredOutfits.length) centerSelectedOutfit();
+    refreshIcons();
+  </script>
+</body>
+</html>

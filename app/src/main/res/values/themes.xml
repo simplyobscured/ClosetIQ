@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.ClosetIQ" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/studio_bg</item>
+        <item name="android:statusBarColor">@color/studio_bg</item>
+        <item name="android:navigationBarColor">@color/studio_bg</item>
+        <item name="android:colorAccent">@color/studio_accent</item>
+    </style>
+</resources>
