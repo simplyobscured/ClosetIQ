@@ -65,6 +65,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        getWindow().setStatusBarColor(Color.parseColor("#0F0E0C"));
+        getWindow().setNavigationBarColor(Color.parseColor("#0F0E0C"));
 
         webView = findViewById(R.id.closetWebView);
         webView.setBackgroundColor(Color.parseColor("#0F0E0C"));
