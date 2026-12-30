@@ -1559,16 +1559,17 @@
       const migrateCat = (arr) => { if (Array.isArray(arr)) arr.forEach(i => { if (i && i.category === 'Outerwear') i.category = 'Jacket'; }); };
       migrateCat(p.items);
       migrateCat(p.staging);
-      if (p.hasCompletedSetup && Array.isArray(p.items) && p.items.length >= 2) {
+      const loadedItems = Array.isArray(p.items) ? p.items : [];
+      const loadedStaging = Array.isArray(p.staging) ? p.staging : [];
+      const combined = [...loadedItems, ...loadedStaging];
+      if (combined.length >= 1) {
         state.hasCompletedSetup = true;
-        state.items = p.items;
+        state.items = combined;
+        state.staging = [];
         state.savedOutfits = Array.isArray(p.savedOutfits) ? p.savedOutfits : [];
         state.wornIds = Array.isArray(p.wornIds) ? p.wornIds : [];
         if (p.profile) state.profile = { ...state.profile, ...p.profile };
         return true;
-      }
-      if (Array.isArray(p.items) && p.items.length > 0) {
-        state.items = p.items;
       }
       if (p.profile) state.profile = { ...state.profile, ...p.profile };
       return false;
@@ -2076,6 +2077,33 @@
       const inspector = document.getElementById('inspectorPanel');
 
       if (!state.filteredOutfits.length) {
+        if (state.items.length > 0 && state.trendFilter === 'all' && state.occasionFilter === 'All') {
+          const singleHangers = state.items.map((it, idx) => {
+            const isPng = it && (it.isSample || (typeof it.image === 'string' && it.image.startsWith('data:image/png')));
+            const swayClass = idx % 2 === 0 ? 'hanger-sway-a' : 'hanger-sway-b';
+            return `
+              <button data-edit-single="${it.id}" class="single-rack-item group relative flex flex-col items-center shrink-0 pt-[36px] pb-3 px-5 sm:px-6 rounded-3xl bg-amber-950/15 ring-1 ring-amber-400/40 ${swayClass}" style="animation-delay:${(idx * 0.4).toFixed(2)}s">
+                <div class="w-[108px] sm:w-[120px] -mb-[30px] sm:-mb-[34px] relative z-10 pointer-events-none">${hangerHookSvg(false)}</div>
+                <div class="relative z-20 w-[144px] sm:w-[160px] h-[160px] sm:h-[178px] flex items-start justify-center">
+                  <img src="${it.image}" alt="${it.name}" class="${isPng ? 'w-full h-full object-contain object-top drop-shadow-[0_12px_20px_rgba(0,0,0,0.82)]' : 'w-[86%] h-full object-cover rounded-2xl shadow-xl'}" />
+                </div>
+                <div class="hang-tag mt-2.5 px-3 py-1.5 rounded-lg text-center">
+                  <div class="text-[11px] font-bold text-ink truncate max-w-[130px]">${it.name}</div>
+                  <div class="text-[10px] font-medium text-amber-300">${it.category}</div>
+                </div>
+              </button>
+            `;
+          }).join('');
+          track.innerHTML = `<div class="twine-line absolute left-0 right-0 top-[46px] z-0 pointer-events-none rounded-full"></div>${singleHangers}`;
+          track.querySelectorAll('.single-rack-item').forEach(btn => {
+            btn.addEventListener('click', () => openEdit(btn.dataset.editSingle));
+          });
+          emptyFilter.classList.add('hidden');
+          inspector.classList.add('hidden');
+          autoNormalizeExistingItems();
+          refreshIcons();
+          return;
+        }
         track.innerHTML = `<div class="twine-line absolute left-0 right-0 top-[46px] z-0 pointer-events-none rounded-full"></div>`;
         emptyFilter.classList.remove('hidden');
         inspector.classList.add('hidden');
@@ -3219,23 +3247,28 @@
       const batch = [...scanner.captured];
       closeScanner();
 
-      if (state.hasCompletedSetup) {
-        state.items.unshift(...batch);
-        saveState();
+      // Always move scanned clothes into wardrobe & open Screen 2 (Rack)
+      if (state.staging && state.staging.length) {
+        state.items.unshift(...state.staging);
+        state.staging = [];
+      }
+      state.items.unshift(...batch);
+      state.hasCompletedSetup = true;
+      saveState();
+      updateClosetFloatCount();
+
+      const hasTop = state.items.some(i => i.category === 'Top');
+      const hasBottom = state.items.some(i => i.category === 'Bottom');
+      if (hasTop && hasBottom) {
         await runAnalysisPipeline(batch);
       } else {
-        state.staging.push(...batch);
-        saveState();
-        renderStaging();
-        renderWelcomeWires();
-        showToast(`Hung ${batch.length} scanned article${batch.length > 1 ? 's' : ''} on your wire`);
-        const hasTop = state.staging.some(i => i.category === 'Top');
-        const hasBottom = state.staging.some(i => i.category === 'Bottom');
-        if (hasTop && hasBottom) {
-          state.items = [...state.staging];
-          state.staging = [];
-          await runAnalysisPipeline(state.items);
-        }
+        applyRackFilters();
+        showStage('app');
+        renderRack();
+        renderWardrobe();
+        renderLookbook();
+        const need = !hasTop ? 'Top' : 'Bottom';
+        showToast(`Hung ${batch.length} item${batch.length > 1 ? 's' : ''} · add a ${need} to pair outfits`);
       }
     }
 
@@ -3906,7 +3939,7 @@
         state.items = state.items.filter(x => x.id !== state.editingId);
         saveState();
         closeEdit();
-        if (state.items.length < 2) {
+        if (state.items.length === 0) {
           state.hasCompletedSetup = false;
           showStage('upload');
           return;
@@ -3932,7 +3965,7 @@
     } else {
       showStage('upload');
     }
-    renderWelcomeHangers();
+    if (!state.hasCompletedSetup) renderWelcomeHangers();
     updateClosetFloatCount();
     renderMissingScreen();
     if (state.hasCompletedSetup && state.filteredOutfits.length) centerSelectedOutfit();
