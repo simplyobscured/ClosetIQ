@@ -739,7 +739,8 @@
         <button data-cat="All" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-amber-500 text-stone-950 font-semibold transition">All</button>
         <button data-cat="Top" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Tops</button>
         <button data-cat="Bottom" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Bottoms</button>
-        <button data-cat="Outerwear" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Outerwear</button>
+        <button data-cat="Jacket" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Jackets</button>
+        <button data-cat="Pullover" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Pullovers</button>
         <button data-cat="Shoes" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Shoes</button>
         <button data-cat="Accessory" class="w-cat-btn px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition">Accessories</button>
       </div>
@@ -802,7 +803,8 @@
             <select id="editCat" class="w-full rounded-xl border border-line px-2 py-2 text-xs text-ink bg-wall/50 focus:outline-none focus:border-ink">
               <option value="Top">Top</option>
               <option value="Bottom">Bottom</option>
-              <option value="Outerwear">Outerwear</option>
+              <option value="Jacket">Jacket</option>
+              <option value="Pullover">Pullover</option>
               <option value="Shoes">Shoes</option>
               <option value="Accessory">Accessory</option>
             </select>
@@ -949,12 +951,13 @@
     <!-- Bottom Controls: Category Options + Captured Strip + Shutter -->
     <div class="px-4 sm:px-6 pt-3 pb-6 bg-gradient-to-t from-black via-black/95 to-transparent space-y-3.5 max-w-xl w-full mx-auto">
 
-      <!-- Category Options: Tops, Bottoms, Outerwear, Accessories -->
-      <div id="scannerCatBar" class="grid grid-cols-4 gap-2">
-        <button data-scan-cat="Top" data-scan-label="Tops" type="button" class="scan-cat-btn py-2 px-1 rounded-xl text-xs font-semibold bg-amber-500 text-stone-950 border border-amber-400 transition">Tops</button>
-        <button data-scan-cat="Bottom" data-scan-label="Bottoms" type="button" class="scan-cat-btn py-2 px-1 rounded-xl text-xs font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Bottoms</button>
-        <button data-scan-cat="Outerwear" data-scan-label="Outerwear" type="button" class="scan-cat-btn py-2 px-1 rounded-xl text-xs font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Outerwear</button>
-        <button data-scan-cat="Accessory" data-scan-label="Accessories" type="button" class="scan-cat-btn py-2 px-1 rounded-xl text-xs font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Accessories</button>
+      <!-- Category Options: Tops, Bottoms, Jackets, Pullovers, Accessories -->
+      <div id="scannerCatBar" class="grid grid-cols-5 gap-1.5">
+        <button data-scan-cat="Top" data-scan-label="Tops" type="button" class="scan-cat-btn py-2 px-0.5 rounded-xl text-[10px] font-semibold bg-amber-500 text-stone-950 border border-amber-400 transition">Tops</button>
+        <button data-scan-cat="Bottom" data-scan-label="Bottoms" type="button" class="scan-cat-btn py-2 px-0.5 rounded-xl text-[10px] font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Bottoms</button>
+        <button data-scan-cat="Jacket" data-scan-label="Jackets" type="button" class="scan-cat-btn py-2 px-0.5 rounded-xl text-[10px] font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Jackets</button>
+        <button data-scan-cat="Pullover" data-scan-label="Pullovers" type="button" class="scan-cat-btn py-2 px-0.5 rounded-xl text-[10px] font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Pullovers</button>
+        <button data-scan-cat="Accessory" data-scan-label="Accessories" type="button" class="scan-cat-btn py-2 px-0.5 rounded-xl text-[10px] font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60 transition">Access.</button>
       </div>
 
       <!-- Recently Captured Mini Strip -->
@@ -1234,7 +1237,8 @@
       const n = (filename || '').toLowerCase();
       if (/shoe|sneaker|boot|loafer|heel|sandal|flat|trainer/.test(n)) return 'Shoes';
       if (/pant|jean|trouser|chino|short|skirt|cargo|legging|jogger/.test(n)) return 'Bottom';
-      if (/jacket|coat|blazer|cardigan|hoodie|trench|parka|vest|outer/.test(n)) return 'Outerwear';
+      if (/hoodie|sweatshirt|sweater|pullover|fleece|jumper/.test(n)) return 'Pullover';
+      if (/jacket|coat|blazer|cardigan|trench|parka|vest|overshirt|windbreaker|flannel|outer/.test(n)) return 'Jacket';
       if (/bag|tote|watch|hat|cap|scarf|belt|glass|sunglass|jewel/.test(n)) return 'Accessory';
       return 'Top';
     }
@@ -1363,7 +1367,7 @@
       const tops = state.items.filter(i => i.category === 'Top');
       const bottoms = state.items.filter(i => i.category === 'Bottom');
       const shoes = state.items.filter(i => i.category === 'Shoes');
-      const outers = state.items.filter(i => i.category === 'Outerwear');
+      const outers = state.items.filter(i => i.category === 'Jacket' || i.category === 'Pullover' || i.category === 'Outerwear');
       const accs = state.items.filter(i => i.category === 'Accessory');
 
       if (!tops.length || !bottoms.length) return [];
@@ -1455,8 +1459,8 @@
         { name: 'Dark-Wash Jeans', category: 'Bottom', color: '#1F2C44', formality: 'Casual', season: 'All-Season', shape: 'pants' },
         { name: 'Espresso Trousers', category: 'Bottom', color: '#453128', formality: 'Formal', season: 'All-Season', shape: 'pants' },
         { name: 'Sand Wide Chinos', category: 'Bottom', color: '#D7CBB8', formality: 'Smart Casual', season: 'Spring/Fall', shape: 'pants' },
-        { name: 'Charcoal Tailored Coat', category: 'Outerwear', color: '#38383D', formality: 'Formal', season: 'Winter', shape: 'jacket' },
-        { name: 'Burnt Sienna Jacket', category: 'Outerwear', color: '#9E4B2B', formality: 'Casual', season: 'Spring/Fall', shape: 'jacket' },
+        { name: 'Charcoal Tailored Coat', category: 'Jacket', color: '#38383D', formality: 'Formal', season: 'Winter', shape: 'jacket' },
+        { name: 'Burnt Sienna Jacket', category: 'Jacket', color: '#9E4B2B', formality: 'Casual', season: 'Spring/Fall', shape: 'jacket' },
         { name: 'White Court Sneakers', category: 'Shoes', color: '#F4F4F2', formality: 'Casual', season: 'All-Season', shape: 'shoes' },
         { name: 'Cocoa Leather Loafers', category: 'Shoes', color: '#4B2E22', formality: 'Formal', season: 'All-Season', shape: 'shoes' },
         { name: 'Canvas Minimal Tote', category: 'Accessory', color: '#E8E2D2', formality: 'Casual', season: 'All-Season', shape: 'bag' }
@@ -1552,6 +1556,9 @@
       if (Array.isArray(p.staging) && p.staging.length > 0 && !state.hasCompletedSetup) {
         state.staging = p.staging;
       }
+      const migrateCat = (arr) => { if (Array.isArray(arr)) arr.forEach(i => { if (i && i.category === 'Outerwear') i.category = 'Jacket'; }); };
+      migrateCat(p.items);
+      migrateCat(p.staging);
       if (p.hasCompletedSetup && Array.isArray(p.items) && p.items.length >= 2) {
         state.hasCompletedSetup = true;
         state.items = p.items;
@@ -1684,7 +1691,7 @@
         return;
       }
 
-      const cats = ['Top', 'Bottom', 'Outerwear', 'Shoes', 'Accessory'];
+      const cats = ['Top', 'Bottom', 'Jacket', 'Pullover', 'Shoes', 'Accessory'];
       const sections = cats
         .map(cat => ({ cat, items: state.items.filter(i => i.category === cat) }))
         .filter(s => s.items.length > 0);
@@ -1762,12 +1769,12 @@
             <span class="absolute bottom-1.5 left-1.5 w-4 h-4 rounded-full border border-white shadow" style="background:${it.color}" title="${describeColor(it.color)}"></span>
           </div>
           <select data-cat-stage="${it.id}" class="stage-cat-sel w-full rounded-lg border border-line bg-wall/50 px-2 py-1 text-xs font-medium text-ink focus:outline-none focus:border-ink">
-            ${['Top', 'Bottom', 'Outerwear', 'Shoes', 'Accessory'].map(c => `<option value="${c}" ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+            ${['Top', 'Bottom', 'Jacket', 'Pullover', 'Shoes', 'Accessory'].map(c => `<option value="${c}" ${it.category === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>
         </div>
       `).join('');
 
-      const counts = { Top: 0, Bottom: 0, Outerwear: 0, Shoes: 0, Accessory: 0 };
+      const counts = { Top: 0, Bottom: 0, Jacket: 0, Pullover: 0, Shoes: 0, Accessory: 0 };
       state.staging.forEach(i => { counts[i.category] = (counts[i.category] || 0) + 1; });
 
       document.getElementById('categoryCheckRow').innerHTML = Object.entries(counts)
@@ -2040,6 +2047,7 @@
           const res = await normalizeAndAutoOrientGarment(it.image, it.category, false);
           if (res && res.image) {
             it.image = res.image;
+            if (res.shoulderRatio) it.shoulderRatio = res.shoulderRatio;
             it._normV1 = true;
             changed = true;
           }
@@ -2090,15 +2098,33 @@
 
         const isCutout = (it) => it && (it.isSample || (typeof it.image === 'string' && it.image.startsWith('data:image/png')));
 
+        const isPullover = outerItem && outerItem.category === 'Pullover';
+        const isJacket = outerItem && !isPullover;
+
+        // Auto shoulder-width matching between Top, Pullover, and Jacket
+        const topSr = (topItem && topItem.shoulderRatio) ? topItem.shoulderRatio : 0.72;
+        const outerSr = (outerItem && outerItem.shoulderRatio) ? outerItem.shoulderRatio : 0.72;
+        const outerScale = outerItem ? Math.max(0.90, Math.min(1.22, +(topSr / outerSr).toFixed(3))) : 1;
+
+        const topLayerClass = isCutout(topItem)
+          ? 'w-full h-full object-contain object-top drop-shadow-[0_12px_20px_rgba(0,0,0,0.78)]'
+          : 'w-[86%] h-full object-cover rounded-2xl shadow-xl';
+
+        // Jacket: Top ONLY shows inside the open upper-half V-zone!
+        // Pullover: Uncropped Top shifted down slightly so its bottom hem pokes out just a bit beneath the Pullover!
+        const topLayerStyle = (outerItem && isCutout(outerItem))
+          ? (isJacket
+              ? 'clip-path: polygon(28% 0%, 72% 0%, 56% 52%, 44% 52%);'
+              : 'transform: translateY(10px) scale(0.98);')
+          : '';
+
         const outerOverlayHtml = outerItem ? (
           isCutout(outerItem) ? `
-            <!-- Outerwear layered OVER the Top (open-front left/right panels so Top shows through from inside) -->
-            <div class="absolute inset-0 z-30 flex items-start justify-center pointer-events-none" title="Outerwear: ${outerItem.name}">
-              <img src="${outerItem.image}" alt="${outerItem.name} left" class="absolute inset-0 w-full h-full object-contain object-top drop-shadow-[2px_6px_12px_rgba(0,0,0,0.82)]" style="clip-path: polygon(0% 0%, 36% 0%, 40% 100%, 0% 100%); transform: scale(1.06);" />
-              <img src="${outerItem.image}" alt="${outerItem.name} right" class="absolute inset-0 w-full h-full object-contain object-top drop-shadow-[-2px_6px_12px_rgba(0,0,0,0.82)]" style="clip-path: polygon(64% 0%, 100% 0%, 100% 100%, 60% 100%); transform: scale(1.06);" />
+            <div class="absolute inset-0 z-30 flex items-start justify-center pointer-events-none" title="${outerItem.category}: ${outerItem.name}">
+              <img src="${outerItem.image}" alt="${outerItem.name}" class="w-full h-full object-contain object-top drop-shadow-[0_12px_22px_rgba(0,0,0,0.85)]" style="transform: scale(${outerScale}); transform-origin: top center;" />
             </div>
           ` : `
-            <div class="absolute -right-7 top-1 z-30 w-[64px] h-[88px] rounded-xl overflow-hidden shadow-xl ring-1 ring-amber-400/30 pointer-events-none" title="Outerwear: ${outerItem.name}">
+            <div class="absolute -right-7 top-1 z-30 w-[64px] h-[88px] rounded-xl overflow-hidden shadow-xl ring-1 ring-amber-400/30 pointer-events-none" title="${outerItem.category}: ${outerItem.name}">
               <img src="${outerItem.image}" alt="${outerItem.name}" class="w-full h-full object-cover" />
             </div>
           `
@@ -2121,9 +2147,9 @@
             <!-- Single Wooden Hanger tucked inside the collar so hook pops out the center -->
             <div class="w-[108px] sm:w-[120px] -mb-[30px] sm:-mb-[34px] relative z-10 pointer-events-none">${hangerHookSvg(false)}</div>
 
-            <!-- Seamless Layered Top worn directly over the hanger bar -->
-            <div class="relative z-20 -mb-5 sm:-mb-6 w-[148px] sm:w-[164px] h-[136px] sm:h-[150px] flex items-start justify-center">
-              <img src="${topItem.image}" alt="${topItem.name}" class="${isCutout(topItem) ? 'w-full h-full object-contain object-top drop-shadow-[0_12px_20px_rgba(0,0,0,0.78)]' : 'w-[86%] h-full object-cover rounded-2xl shadow-xl'}" />
+            <!-- Seamless Layered Top + Jacket/Pullover with auto-matched shoulders -->
+            <div class="relative z-20 ${isPullover ? '-mb-3 sm:-mb-4' : '-mb-5 sm:-mb-6'} w-[148px] sm:w-[164px] h-[136px] sm:h-[150px] flex items-start justify-center">
+              <img src="${topItem.image}" alt="${topItem.name}" class="relative z-20 ${topLayerClass}" style="${topLayerStyle}" />
               ${outerOverlayHtml}
               ${accFloatHtml}
             </div>
@@ -2416,7 +2442,7 @@
       if (categoryHint === 'Shoes') {
         return aspect >= 1.1 ? 0.9 : -0.6;
       }
-      if (categoryHint === 'Top' || categoryHint === 'Outerwear') {
+      if (categoryHint === 'Top' || categoryHint === 'Jacket' || categoryHint === 'Pullover' || categoryHint === 'Outerwear') {
         let s = 0;
         // Upright shirts/jackets are usually slightly wider than tall or square-ish
         if (aspect >= 0.72 && aspect <= 1.38) s += 0.65;
@@ -2484,7 +2510,26 @@
       const octx = out.getContext('2d');
       octx.drawImage(chosenCanvas, b.minX, b.minY, b.bw, b.bh, padX, padTop, b.bw, b.bh);
 
-      return { image: out.toDataURL('image/png'), rotatedDeg: chosenDeg };
+      // Measure normalized shoulder width (y = 18%..30% of trimmed garment) for auto-matching tops, pullovers & jackets
+      let shoulderRatio = 0.72;
+      try {
+        const od = octx.getImageData(0, 0, outW, outH).data;
+        const y0 = Math.floor(outH * 0.18);
+        const y1 = Math.max(y0 + 1, Math.floor(outH * 0.30));
+        let sumW = 0, rows = 0;
+        for (let y = y0; y < y1; y++) {
+          let lx = -1, rx = -1;
+          for (let x = 0; x < outW; x++) {
+            if (od[(y * outW + x) * 4 + 3] > 28) {
+              if (lx === -1) lx = x;
+              rx = x;
+            }
+          }
+          if (rx >= lx && lx !== -1) { sumW += (rx - lx + 1) / outW; rows++; }
+        }
+        if (rows) shoulderRatio = Math.max(0.35, Math.min(1, sumW / rows));
+      } catch (e) {}
+      return { image: out.toDataURL('image/png'), rotatedDeg: chosenDeg, shoulderRatio };
     }
 
     async function rotateGarment90(dataUrl) {
@@ -2572,6 +2617,7 @@
           season: 'All-Season',
           image: cutoutUrl,
           isSample: cutoutUrl.startsWith('data:image/png'),
+          shoulderRatio: normalized.shoulderRatio || 0.72,
           _normV1: true
         });
       }
@@ -3022,12 +3068,27 @@
           <text x="110" y="22" text-anchor="middle" fill="#FDE68A" font-size="10" font-weight="600" stroke="none">Waistband at top</text>
         </svg>`
       },
-      Outerwear: {
-        tip: 'Zip or button closed · spread arms slightly · collar centered',
-        svg: `<svg viewBox="0 0 220 230" class="w-[82%] h-[82%] max-w-[260px] max-h-[260px]" fill="none" stroke="rgba(251,191,36,0.58)" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M80 34 Q110 50 140 34 L162 42 L206 108 L180 124 L158 94 L160 198 L60 198 L62 94 L40 124 L14 108 L58 42 Z"/>
-          <line x1="110" y1="44" x2="110" y2="198" stroke-dasharray="4 4"/>
-          <circle cx="110" cy="38" r="5" fill="#FBBF24" stroke="none"/>
+      Jacket: {
+        tip: 'Zip/button lower half only · leave upper half open · spread sleeves',
+        svg: `<svg viewBox="0 0 220 234" class="w-[82%] h-[82%] max-w-[260px] max-h-[260px]" fill="none" stroke="rgba(251,191,36,0.58)" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M80 36 Q110 48 140 36 L162 44 L206 108 L180 124 L158 94 L160 198 L60 198 L62 94 L40 124 L14 108 L58 44 Z"/>
+          <!-- Open upper half V-zone -->
+          <path d="M86 38 L110 116 L134 38" stroke="#FBBF24" stroke-dasharray="none" stroke-width="2"/>
+          <!-- Zipped/buttoned lower half -->
+          <line x1="110" y1="116" x2="110" y2="196" stroke="#FBBF24" stroke-dasharray="none" stroke-width="2.4"/>
+          <circle cx="110" cy="138" r="2.6" fill="#FBBF24" stroke="none"/>
+          <circle cx="110" cy="158" r="2.6" fill="#FBBF24" stroke="none"/>
+          <circle cx="110" cy="178" r="2.6" fill="#FBBF24" stroke="none"/>
+          <circle cx="110" cy="36" r="4.5" fill="#FBBF24" stroke="none"/>
+          <text x="110" y="18" text-anchor="middle" fill="#FDE68A" font-size="9.5" font-weight="600" stroke="none">Open top · Zip bottom</text>
+          <text x="110" y="218" text-anchor="middle" fill="#FCD34D" font-size="9" font-weight="600" stroke="none">Button / zip lower half closed</text>
+        </svg>`
+      },
+      Pullover: {
+        tip: 'Lay flat · spread sleeves slightly · collar at top dot',
+        svg: `<svg viewBox="0 0 220 226" class="w-[82%] h-[82%] max-w-[260px] max-h-[260px]" fill="none" stroke="rgba(251,191,36,0.58)" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M82 38 Q110 58 138 38 L160 46 L204 108 L178 122 L158 94 L158 196 L62 196 L62 94 L42 122 L16 108 L60 46 Z"/>
+          <circle cx="110" cy="40" r="5" fill="#FBBF24" stroke="none"/>
           <text x="110" y="18" text-anchor="middle" fill="#FDE68A" font-size="10" font-weight="600" stroke="none">Collar here</text>
         </svg>`
       },
@@ -3049,7 +3110,7 @@
       if (tipEl) tipEl.textContent = g.tip;
       document.querySelectorAll('.scan-cat-btn').forEach(btn => {
         const active = btn.dataset.scanCat === scanner.activeCat;
-        btn.className = `scan-cat-btn py-2 px-1 rounded-xl text-xs transition ${
+        btn.className = `scan-cat-btn py-2 px-0.5 rounded-xl text-[10px] transition ${
           active
             ? 'font-semibold bg-amber-500 text-stone-950 border border-amber-400 shadow-sm'
             : 'font-medium bg-stone-900 text-stone-200 border border-stone-700 hover:border-amber-400/60'
@@ -3139,6 +3200,7 @@
         season: 'All-Season',
         image: dataUrl,
         isSample: dataUrl.startsWith('data:image/png'),
+        shoulderRatio: normalized.shoulderRatio || 0.72,
         _normV1: true
       });
 
@@ -3183,7 +3245,7 @@
        ============================================================ */
     function buildMissingRecommendations() {
       const prof = getUserColorProfile();
-      const catsCount = { Top: 0, Bottom: 0, Outerwear: 0, Shoes: 0, Accessory: 0 };
+      const catsCount = { Top: 0, Bottom: 0, Jacket: 0, Pullover: 0, Shoes: 0, Accessory: 0 };
       state.items.forEach(i => { catsCount[i.category] = (catsCount[i.category] || 0) + 1; });
 
       const itemHsls = state.items.map(it => ({

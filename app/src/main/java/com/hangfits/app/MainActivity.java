@@ -370,10 +370,14 @@ public class MainActivity extends AppCompatActivity {
             String text = label.getText().toLowerCase(Locale.US);
             String cat = "";
 
-            if (text.contains("jacket") || text.contains("coat") || text.contains("blazer")
+            if (text.contains("hoodie") || text.contains("sweatshirt") || text.contains("sweater")
+                    || text.contains("pullover") || text.contains("fleece") || text.contains("jumper")) {
+                cat = "Pullover";
+            } else if (text.contains("jacket") || text.contains("coat") || text.contains("blazer")
                     || text.contains("cardigan") || text.contains("outerwear")
-                    || text.contains("overcoat") || text.contains("vest") || text.contains("hoodie")) {
-                cat = "Outerwear";
+                    || text.contains("overcoat") || text.contains("vest") || text.contains("overshirt")
+                    || text.contains("windbreaker") || text.contains("flannel")) {
+                cat = "Jacket";
             } else if (text.contains("shoe") || text.contains("sneaker") || text.contains("boot")
                     || text.contains("sandal") || text.contains("footwear") || text.contains("slipper")
                     || text.contains("heel") || text.contains("loafer")) {
@@ -391,10 +395,9 @@ public class MainActivity extends AppCompatActivity {
                     || text.contains("ring") || text.contains("wallet") || text.contains("glove")) {
                 cat = "Accessory";
             } else if (text.contains("shirt") || text.contains("t-shirt") || text.contains("tee")
-                    || text.contains("top") || text.contains("blouse") || text.contains("sweater")
-                    || text.contains("sweatshirt") || text.contains("polo") || text.contains("jersey")
-                    || text.contains("kurta") || text.contains("dress") || text.contains("tunic")
-                    || text.contains("collar") || text.contains("sleeve")) {
+                    || text.contains("top") || text.contains("blouse") || text.contains("polo")
+                    || text.contains("jersey") || text.contains("kurta") || text.contains("dress")
+                    || text.contains("tunic") || text.contains("collar") || text.contains("sleeve")) {
                 cat = "Top";
             }
 
