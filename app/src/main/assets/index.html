@@ -1799,16 +1799,23 @@
       const setStep = (activeNum) => {
         document.querySelectorAll('#scanSteps [data-step]').forEach(el => {
           const n = parseInt(el.dataset.step, 10);
-          const icon = el.querySelector('i');
+          const oldIcon = el.querySelector('i, svg');
+          let iconName = 'circle';
           if (n < activeNum) {
             el.className = 'flex items-center gap-2 text-emerald-300 font-medium';
-            icon.setAttribute('data-lucide', 'check-circle-2');
+            iconName = 'check-circle-2';
           } else if (n === activeNum) {
             el.className = 'flex items-center gap-2 text-ink font-semibold';
-            icon.setAttribute('data-lucide', 'loader-2');
+            iconName = 'loader-2';
           } else {
             el.className = 'flex items-center gap-2 text-muted';
-            icon.setAttribute('data-lucide', 'circle');
+            iconName = 'circle';
+          }
+          if (oldIcon) {
+            const ni = document.createElement('i');
+            ni.setAttribute('data-lucide', iconName);
+            ni.className = n === activeNum ? 'w-4 h-4 animate-spin shrink-0' : 'w-4 h-4 shrink-0';
+            oldIcon.replaceWith(ni);
           }
         });
         refreshIcons();

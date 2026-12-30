@@ -3,11 +3,11 @@ plugins {
 }
 
 android {
-    namespace 'com.closetiq.app'
+    namespace 'com.hangfits.app'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.closetiq.app"
+        applicationId "com.hangfits.app"
         minSdk 24
         targetSdk 34
         versionCode 1

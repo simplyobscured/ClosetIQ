@@ -1,4 +1,4 @@
-package com.closetiq.app;
+package com.hangfits.app;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
