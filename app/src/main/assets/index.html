@@ -280,7 +280,7 @@
 
         <!-- Mobile-friendly Waiting Pill -->
         <div class="text-center pointer-events-none -mt-3">
-          <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-stone-900/90 text-[11px] sm:text-xs font-medium text-stone-300 border border-line/80 shadow-lg backdrop-blur-sm">
+          <span id="welcomeWirePill" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-stone-900/90 text-[11px] sm:text-xs font-medium text-stone-300 border border-line/80 shadow-lg backdrop-blur-sm">
             Empty rack · tap below to hang your clothes
           </span>
         </div>
@@ -1528,6 +1528,7 @@
       const payload = {
         hasCompletedSetup: state.hasCompletedSetup,
         items: state.items,
+        staging: state.staging || [],
         savedOutfits: state.savedOutfits,
         wornIds: state.wornIds || [],
         profile: { ...state.profile, photoDataUrl: null }
@@ -1547,7 +1548,11 @@
     }
 
     function applyLoadedPayload(p) {
-      if (p && p.hasCompletedSetup && Array.isArray(p.items) && p.items.length >= 2) {
+      if (!p) return false;
+      if (Array.isArray(p.staging) && p.staging.length > 0 && !state.hasCompletedSetup) {
+        state.staging = p.staging;
+      }
+      if (p.hasCompletedSetup && Array.isArray(p.items) && p.items.length >= 2) {
         state.hasCompletedSetup = true;
         state.items = p.items;
         state.savedOutfits = Array.isArray(p.savedOutfits) ? p.savedOutfits : [];
@@ -1555,6 +1560,10 @@
         if (p.profile) state.profile = { ...state.profile, ...p.profile };
         return true;
       }
+      if (Array.isArray(p.items) && p.items.length > 0) {
+        state.items = p.items;
+      }
+      if (p.profile) state.profile = { ...state.profile, ...p.profile };
       return false;
     }
 
@@ -1571,11 +1580,15 @@
           const req = tx.objectStore('state').get(STORAGE_KEY);
           req.onsuccess = () => {
             if (req.result && (!state.hasCompletedSetup || (req.result.items || []).length > state.items.length)) {
-              if (applyLoadedPayload(req.result)) {
-                updateClosetFloatCount();
+              const upgraded = applyLoadedPayload(req.result);
+              updateClosetFloatCount();
+              if (upgraded) {
                 if (typeof rebuildOutfits === 'function') rebuildOutfits();
                 showStage('app');
                 if (typeof renderMissingScreen === 'function') renderMissingScreen();
+              } else {
+                if (typeof renderStaging === 'function') renderStaging();
+                if (typeof renderWelcomeWires === 'function') renderWelcomeWires();
               }
             }
           };
@@ -1770,7 +1783,47 @@
       document.getElementById('stagedHint').textContent = ready
         ? 'Looks great! Tap Analyze & Hang Outfits to run color theory and 2026 trend pairing.'
         : 'Assign at least 1 Top and 1 Bottom so the algorithm can build outfits.';
+      if (typeof renderWelcomeWires === 'function') renderWelcomeWires();
+      if (typeof updateClosetFloatCount === 'function') updateClosetFloatCount();
       refreshIcons();
+    }
+
+    function renderWelcomeWires() {
+      const w1 = document.getElementById('welcomeWire1');
+      const w2 = document.getElementById('welcomeWire2');
+      const pill = document.getElementById('welcomeWirePill');
+      if (!w1 || !w2) return;
+
+      const list = (state.staging && state.staging.length) ? state.staging : (state.items || []);
+      if (!list.length) {
+        if (pill) pill.textContent = 'Empty rack · tap below to hang your clothes';
+        return;
+      }
+
+      const row1 = list.slice(0, 3);
+      const row2 = list.slice(3, 6);
+
+      const renderMiniHanging = (it, idx) => {
+        const isPng = it && (it.isSample || (typeof it.image === 'string' && it.image.startsWith('data:image/png')));
+        const sway = idx % 2 === 0 ? 'hanger-sway-a' : 'hanger-sway-b';
+        return `
+          <div class="relative flex flex-col items-center w-[76px] sm:w-[92px] ${sway} -mt-0.5" style="animation-delay:${(idx * 0.35).toFixed(2)}s">
+            <div class="w-[54px] sm:w-[62px] -mb-[19px] sm:-mb-[21px] relative z-10">${hangerHookSvg(false)}</div>
+            <div class="relative z-20 w-[74px] sm:w-[88px] h-[74px] sm:h-[88px] flex items-start justify-center">
+              <img src="${it.image}" alt="${it.name || it.category}" class="${isPng ? 'w-full h-full object-contain object-top drop-shadow-[0_8px_14px_rgba(0,0,0,0.82)]' : 'w-[86%] h-full object-cover rounded-xl shadow-lg'}" />
+            </div>
+          </div>
+        `;
+      };
+
+      w1.innerHTML = row1.map((it, idx) => renderMiniHanging(it, idx)).join('');
+      w2.innerHTML = row2.length ? row2.map((it, idx) => renderMiniHanging(it, idx + 3)).join('') : '';
+      if (pill) {
+        const n = list.length;
+        pill.textContent = `${n} piece${n > 1 ? 's' : ''} hanging · add more or build outfits`;
+      }
+      const ctaSpan = document.querySelector('#bulkBrowseBtn span');
+      if (ctaSpan) ctaSpan.textContent = 'Add More Clothes';
     }
 
     /* --- Stage 2: Step-by-Step Scan Animation --- */
@@ -2037,14 +2090,22 @@
 
         const isCutout = (it) => it && (it.isSample || (typeof it.image === 'string' && it.image.startsWith('data:image/png')));
 
-        const outerOverlayHtml = outerItem ? `
-          <div class="absolute -right-8 sm:-right-9 top-1 z-10 w-[76px] sm:w-[86px] h-[96px] sm:h-[108px] flex items-center justify-center rotate-[7deg] pointer-events-none" title="Outerwear: ${outerItem.name}">
-            <img src="${outerItem.image}" alt="${outerItem.name}" class="${isCutout(outerItem) ? 'w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]' : 'w-full h-full object-cover rounded-xl shadow-xl'}" />
-          </div>
-        ` : '';
+        const outerOverlayHtml = outerItem ? (
+          isCutout(outerItem) ? `
+            <!-- Outerwear layered OVER the Top (open-front left/right panels so Top shows through from inside) -->
+            <div class="absolute inset-0 z-30 flex items-start justify-center pointer-events-none" title="Outerwear: ${outerItem.name}">
+              <img src="${outerItem.image}" alt="${outerItem.name} left" class="absolute inset-0 w-full h-full object-contain object-top drop-shadow-[2px_6px_12px_rgba(0,0,0,0.82)]" style="clip-path: polygon(0% 0%, 36% 0%, 40% 100%, 0% 100%); transform: scale(1.06);" />
+              <img src="${outerItem.image}" alt="${outerItem.name} right" class="absolute inset-0 w-full h-full object-contain object-top drop-shadow-[-2px_6px_12px_rgba(0,0,0,0.82)]" style="clip-path: polygon(64% 0%, 100% 0%, 100% 100%, 60% 100%); transform: scale(1.06);" />
+            </div>
+          ` : `
+            <div class="absolute -right-7 top-1 z-30 w-[64px] h-[88px] rounded-xl overflow-hidden shadow-xl ring-1 ring-amber-400/30 pointer-events-none" title="Outerwear: ${outerItem.name}">
+              <img src="${outerItem.image}" alt="${outerItem.name}" class="w-full h-full object-cover" />
+            </div>
+          `
+        ) : '';
 
         const accFloatHtml = accItem ? `
-          <div class="absolute -right-10 sm:-right-11 top-[56%] z-30 w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center -rotate-6 pointer-events-none" title="Accessory: ${accItem.name}">
+          <div class="absolute -right-10 sm:-right-11 top-[56%] z-40 w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center -rotate-6 pointer-events-none" title="Accessory: ${accItem.name}">
             <img src="${accItem.image}" alt="${accItem.name}" class="${isCutout(accItem) ? 'w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.75)]' : 'w-full h-full object-cover rounded-full ring-1 ring-amber-400/40 shadow-lg'}" />
           </div>
         ` : '';
@@ -3102,8 +3163,10 @@
         await runAnalysisPipeline(batch);
       } else {
         state.staging.push(...batch);
+        saveState();
         renderStaging();
-        showToast(`Added ${batch.length} scanned article${batch.length > 1 ? 's' : ''}`);
+        renderWelcomeWires();
+        showToast(`Hung ${batch.length} scanned article${batch.length > 1 ? 's' : ''} on your wire`);
         const hasTop = state.staging.some(i => i.category === 'Top');
         const hasBottom = state.staging.some(i => i.category === 'Bottom');
         if (hasTop && hasBottom) {
