@@ -393,7 +393,15 @@
           <button data-trend="Monochrome" class="trend-pill px-3 py-1.5 rounded-full text-xs font-medium bg-surface border border-line text-muted hover:text-ink transition shrink-0">90s Monochrome</button>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <span id="weatherBadge" class="hidden px-2.5 py-1.5 rounded-full bg-sky-950/55 border border-sky-700/40 text-sky-200 text-[11px] font-medium inline-flex items-center gap-1.5">
+            <i data-lucide="cloud-sun" class="w-3.5 h-3.5"></i>
+            <span id="weatherBadgeText">--°C</span>
+          </span>
+          <button id="laundryResetBtn" type="button" class="hidden px-2.5 py-1.5 rounded-full bg-stone-900 border border-amber-500/40 text-amber-200 text-[11px] font-medium hover:bg-amber-500/15 transition inline-flex items-center gap-1" title="Clear worn outfits after laundry">
+            <i data-lucide="sparkles" class="w-3 h-3"></i>
+            <span id="laundryCountText">Laundry (0)</span>
+          </button>
           <select id="rackOccasion" class="rounded-xl border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink focus:outline-none focus:border-ink">
             <option value="Any">All Styles</option>
             <option value="Casual">Casual</option>
@@ -406,6 +414,15 @@
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             <span class="hidden sm:inline">Re-analyze</span>
           </button>
+        </div>
+      </div>
+
+      <!-- Active Locked-Piece Indicator Banner -->
+      <div id="lockedPieceBanner" class="hidden max-w-7xl mx-auto px-4 sm:px-6 pb-1">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/45 text-amber-200 text-xs font-medium">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>Built around: <strong id="lockedPieceName">Item</strong></span>
+          <button id="unlockPieceBtn" type="button" class="ml-1 px-1.5 py-0.5 rounded-full hover:bg-amber-500/25 text-amber-100 font-bold" aria-label="Unlock piece">×</button>
         </div>
       </div>
 
@@ -491,6 +508,10 @@
                   <span class="text-xs text-muted">/100</span>
                 </div>
               </div>
+              <button id="inspWornBtn" type="button" class="px-3 py-2.5 rounded-xl bg-stone-800/90 hover:bg-emerald-600/90 text-stone-200 hover:text-white text-xs font-semibold transition inline-flex items-center gap-1.5" title="Mark worn today so it rotates out until laundry reset">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span class="hidden sm:inline">Wore Today</span>
+              </button>
               <button id="inspSaveBtn" class="px-4 py-2.5 rounded-xl bg-stone-800/90 hover:bg-amber-500 hover:text-stone-950 text-ink text-xs font-semibold transition inline-flex items-center gap-1.5">
                 <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
                 <span>Save</span>
@@ -945,7 +966,7 @@
 
 
   <!-- Bottom Pull-Up Tab: "MISSING" -->
-  <div id="missingPullTabWrap" class="fixed bottom-0 left-1/2 -translate-x-1/2 z-40 pb-[env(safe-area-inset-bottom,0px)]">
+  <div id="missingPullTabWrap" class="hidden fixed bottom-0 left-1/2 -translate-x-1/2 z-40 pb-[env(safe-area-inset-bottom,0px)]">
     <button id="missingPullTab" type="button" aria-label="Pull up Missing clothes recommendations" class="touch-none group flex items-center gap-2 px-5 pt-2 pb-2.5 rounded-t-2xl bg-stone-900/95 border-t border-x border-amber-500/45 text-amber-200 shadow-[0_-6px_26px_rgba(0,0,0,0.65)] hover:bg-stone-800 hover:border-amber-400 transition backdrop-blur-md">
       <i data-lucide="chevron-up" class="w-4 h-4 text-amber-400 group-hover:-translate-y-0.5 transition-transform"></i>
       <span class="text-[11px] font-bold tracking-[0.2em] uppercase">Missing</span>
@@ -1119,6 +1140,107 @@
           else resolve('#78716C');
         };
         img.onerror = () => resolve('#78716C');
+        img.src = dataUrl;
+      });
+    }
+
+
+    // Lightweight client-side cutout: removes uniform border/background colors connected to photo edges
+    function removeSimpleBackground(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxDim = 420;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, w, h);
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+
+            // Sample edge pixels to estimate background color
+            const samples = [];
+            const pts = [
+              [2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3],
+              [Math.floor(w * 0.5), 2], [2, Math.floor(h * 0.5)],
+              [w - 3, Math.floor(h * 0.5)], [Math.floor(w * 0.5), h - 3]
+            ];
+            for (const [x, y] of pts) {
+              const idx = (Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))) * 4;
+              if (d[idx + 3] < 200) return resolve(dataUrl); // already transparent PNG
+              samples.push([d[idx], d[idx + 1], d[idx + 2]]);
+            }
+            const avg = samples.reduce((acc, s) => [acc[0] + s[0], acc[1] + s[1], acc[2] + s[2]], [0, 0, 0])
+              .map(v => v / samples.length);
+
+            const colorDist = (i, ref) => {
+              const dr = d[i] - ref[0], dg = d[i + 1] - ref[1], db = d[i + 2] - ref[2];
+              return Math.sqrt(dr * dr + dg * dg + db * db);
+            };
+
+            // Only apply if at least half the border looks reasonably uniform
+            const matchingEdges = samples.filter(s => {
+              const dr = s[0] - avg[0], dg = s[1] - avg[1], db = s[2] - avg[2];
+              return Math.sqrt(dr * dr + dg * dg + db * db) < 62;
+            }).length;
+            if (matchingEdges < 5) return resolve(dataUrl);
+
+            const hardTol = 44;
+            const softTol = 64;
+            const visited = new Uint8Array(w * h);
+            const queue = [];
+
+            const pushIfBg = (x, y) => {
+              const p = y * w + x;
+              if (visited[p]) return;
+              const i = p * 4;
+              const dist = colorDist(i, avg);
+              if (dist <= softTol) {
+                visited[p] = 1;
+                queue.push(p);
+              }
+            };
+
+            for (let x = 0; x < w; x += 2) { pushIfBg(x, 0); pushIfBg(x, h - 1); }
+            for (let y = 0; y < h; y += 2) { pushIfBg(0, y); pushIfBg(w - 1, y); }
+
+            let removed = 0;
+            let head = 0;
+            while (head < queue.length) {
+              const p = queue[head++];
+              const i = p * 4;
+              const dist = colorDist(i, avg);
+              if (dist <= hardTol) {
+                d[i + 3] = 0;
+                removed++;
+              } else {
+                const factor = (dist - hardTol) / (softTol - hardTol);
+                d[i + 3] = Math.round(d[i + 3] * factor);
+                removed += 0.5;
+              }
+              const x = p % w;
+              const y = (p - x) / w;
+              if (x > 0) pushIfBg(x - 1, y);
+              if (x < w - 1) pushIfBg(x + 1, y);
+              if (y > 0) pushIfBg(x, y - 1);
+              if (y < h - 1) pushIfBg(x, y + 1);
+            }
+
+            const ratio = removed / (w * h);
+            // Safety guard: keep original if barely anything or almost everything was removed
+            if (ratio < 0.06 || ratio > 0.86) return resolve(dataUrl);
+
+            ctx.putImageData(imgData, 0, 0);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (e) {
+            resolve(dataUrl);
+          }
+        };
+        img.onerror = () => resolve(dataUrl);
         img.src = dataUrl;
       });
     }
@@ -1375,6 +1497,9 @@
       staging: [],
       items: [],
       savedOutfits: [],
+      wornIds: [],
+      lockedItemId: null,
+      weather: null,
       outfits: [],
       filteredOutfits: [],
       selectedOutfitId: null,
@@ -1584,6 +1709,9 @@
                   <span class="mt-1.5 text-[10px] font-medium text-stone-200 truncate w-full text-center">${it.name}</span>
                   <span class="inline-flex items-center gap-1 text-[9px] text-muted">
                     <span class="w-2 h-2 rounded-full border border-stone-600" style="background:${it.color}"></span>${describeColor(it.color)}
+                  </span>
+                  <span data-lock-item="${it.id}" class="mt-1 px-2 py-0.5 rounded-full text-[9px] font-semibold border transition ${state.lockedItemId === it.id ? 'bg-amber-500 text-stone-950 border-amber-400' : 'bg-stone-900/90 text-amber-200/90 border-amber-500/35 hover:bg-amber-500/20'}">
+                    ${state.lockedItemId === it.id ? 'Locked' : 'Lock look'}
                   </span>
                 </button>
               `).join('')}
@@ -1802,11 +1930,54 @@
     }
 
     function applyRackFilters() {
-      state.outfits = computeAllOutfits();
+      let all = computeAllOutfits();
+
+      // Weather-aware gentle ranking boost
+      if (state.weather && typeof state.weather.tempC === 'number') {
+        const t = state.weather.tempC;
+        all = all.map(o => {
+          let bonus = 0;
+          const hasOuter = Boolean(o.slots && o.slots.Outerwear);
+          if (t <= 20 && hasOuter) bonus = 6;
+          else if (t >= 29 && !hasOuter) bonus = 6;
+          return bonus ? { ...o, score: Math.min(100, o.score + bonus), weatherBoost: bonus } : o;
+        }).sort((a, b) => b.score - a.score);
+      }
+
+      state.outfits = all;
+      const wornSet = new Set(state.wornIds || []);
       state.filteredOutfits = state.outfits.filter(o => {
+        if (wornSet.has(o.id)) return false;
+        if (state.lockedItemId) {
+          const ids = Object.values(o.slots || {}).filter(Boolean).map(it => it.id);
+          if (!ids.includes(state.lockedItemId)) return false;
+        }
         if (state.trendFilter === 'All') return true;
         return o.trendCategory === state.trendFilter;
       });
+
+      // Update laundry badge & locked banner UI
+      const laundryBtn = document.getElementById('laundryResetBtn');
+      const laundryTxt = document.getElementById('laundryCountText');
+      if (laundryBtn && laundryTxt) {
+        const wCount = (state.wornIds || []).length;
+        laundryBtn.classList.toggle('hidden', wCount === 0);
+        laundryTxt.textContent = `Laundry (${wCount})`;
+      }
+
+      const lockBanner = document.getElementById('lockedPieceBanner');
+      const lockName = document.getElementById('lockedPieceName');
+      if (lockBanner && lockName) {
+        const lockedItem = state.lockedItemId ? state.items.find(i => i.id === state.lockedItemId) : null;
+        if (lockedItem) {
+          lockBanner.classList.remove('hidden');
+          lockName.textContent = lockedItem.name;
+        } else {
+          lockBanner.classList.add('hidden');
+          state.lockedItemId = null;
+        }
+      }
+
       if (!state.filteredOutfits.some(o => o.id === state.selectedOutfitId)) {
         state.selectedOutfitId = state.filteredOutfits[0]?.id || null;
       }
@@ -1839,50 +2010,63 @@
         const selected = outfit.id === state.selectedOutfitId;
         const swayClass = idx % 2 === 0 ? 'hanger-sway-a' : 'hanger-sway-b';
 
-        // Build hangers inside this outfit cluster: Top/Outerwear -> Bottom -> Optional Accessory
-        const hangers = [];
-        if (outfit.slots.Outerwear) {
-          hangers.push({ item: outfit.slots.Outerwear, isClip: false, label: 'Outerwear' });
-        }
-        hangers.push({ item: outfit.slots.Top, isClip: false, label: 'Top' });
-        hangers.push({ item: outfit.slots.Bottom, isClip: true, label: 'Bottom' });
-        if (outfit.slots.Accessory) {
-          hangers.push({ item: outfit.slots.Accessory, isClip: true, label: 'Acc.' });
-        }
+        // Seamless Pinterest-style invisible-mannequin silhouette on ONE wooden hanger
+        const topItem = outfit.slots.Top;
+        const bottomItem = outfit.slots.Bottom;
+        const outerItem = outfit.slots.Outerwear;
+        const accItem = outfit.slots.Accessory;
+        const shoesItem = outfit.slots.Shoes;
 
-        const hangerHtml = hangers.map((h, hi) => `
-          <div class="relative z-10 flex flex-col items-center w-[98px] sm:w-[114px] ${swayClass}" style="animation-delay:${(idx * 0.4 + hi * 0.25).toFixed(2)}s">
-            <div class="w-full -mb-2.5">${hangerHookSvg(h.isClip)}</div>
-            <div class="w-full aspect-[4/5] rounded-xl ${h.item.isSample ? 'bg-transparent flex items-center justify-center p-1' : 'bg-surface border border-line/80 p-1 shadow-md overflow-hidden'} garment-shadow">
-              <img src="${h.item.image}" alt="${h.item.name}" class="${h.item.isSample ? 'w-full h-full object-contain' : 'w-full h-full object-cover rounded-lg'}" />
-            </div>
-            <span class="mt-1.5 text-[10px] font-medium text-stone-300 truncate max-w-full px-1">${h.item.name}</span>
-          </div>
-        `).join('');
+        const isCutout = (it) => it && (it.isSample || (typeof it.image === 'string' && it.image.startsWith('data:image/png')));
 
-        const shoesHtml = outfit.slots.Shoes ? `
-          <div class="mt-2 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-stone-900/85 border border-line shadow-sm">
-            <div class="w-8 h-8 rounded-lg bg-wall flex items-center justify-center overflow-hidden shrink-0">
-              <img src="${outfit.slots.Shoes.image}" alt="${outfit.slots.Shoes.name}" class="${outfit.slots.Shoes.isSample ? 'w-7 h-7 object-contain' : 'w-full h-full object-cover'}" />
-            </div>
-            <div class="text-left min-w-0">
-              <span class="block text-[9px] uppercase tracking-wider text-muted font-semibold leading-none">Shoes</span>
-              <span class="block text-[10px] font-medium text-ink truncate max-w-[110px]">${outfit.slots.Shoes.name}</span>
-            </div>
+        const outerOverlayHtml = outerItem ? `
+          <div class="absolute -right-8 sm:-right-9 top-1 z-10 w-[76px] sm:w-[86px] h-[96px] sm:h-[108px] flex items-center justify-center rotate-[7deg] pointer-events-none" title="Outerwear: ${outerItem.name}">
+            <img src="${outerItem.image}" alt="${outerItem.name}" class="${isCutout(outerItem) ? 'w-full h-full object-contain drop-shadow-[0_10px_18px_rgba(0,0,0,0.65)]' : 'w-full h-full object-cover rounded-xl shadow-xl'}" />
           </div>
         ` : '';
 
-        return `
-          <button data-outfit-id="${outfit.id}" class="outfit-cluster group relative flex flex-col items-center shrink-0 pt-[36px] pb-3 px-4 rounded-3xl transition ${
-            selected ? 'bg-amber-950/400/10 ring-1 ring-amber-400/55 shadow-[0_0_48px_rgba(245,198,122,0.20)] scale-[1.03]' : 'opacity-65 hover:opacity-95 hover:bg-stone-900/45'
-          }">
-            <!-- Top Hanging Clothes Row -->
-            <div class="flex items-start gap-2 sm:gap-2.5">
-              ${hangerHtml}
+        const accFloatHtml = accItem ? `
+          <div class="absolute -right-10 sm:-right-11 top-[56%] z-30 w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center -rotate-6 pointer-events-none" title="Accessory: ${accItem.name}">
+            <img src="${accItem.image}" alt="${accItem.name}" class="${isCutout(accItem) ? 'w-full h-full object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.75)]' : 'w-full h-full object-cover rounded-full ring-1 ring-amber-400/40 shadow-lg'}" />
+          </div>
+        ` : '';
+
+        const shoesHtml = shoesItem ? `
+          <div class="relative z-0 -mt-5 sm:-mt-6 w-[88px] sm:w-[98px] h-[44px] sm:h-[48px] flex items-center justify-center pointer-events-none">
+            <img src="${shoesItem.image}" alt="${shoesItem.name}" class="${isCutout(shoesItem) ? 'w-full h-full object-contain drop-shadow-[0_8px_14px_rgba(0,0,0,0.8)]' : 'w-full h-full object-cover rounded-xl shadow-lg'}" />
+          </div>
+        ` : '';
+
+        const hangerHtml = `
+          <div class="relative z-10 flex flex-col items-center w-[150px] sm:w-[168px] ${swayClass}" style="animation-delay:${(idx * 0.45).toFixed(2)}s">
+            <!-- Single Wooden Hanger Hook Latched onto Wire -->
+            <div class="w-[126px] sm:w-[138px] -mb-4 relative z-10 pointer-events-none">${hangerHookSvg(false)}</div>
+
+            <!-- Seamless Layered Top overlapping waist -->
+            <div class="relative z-20 -mb-6 sm:-mb-7 w-[142px] sm:w-[158px] h-[132px] sm:h-[148px] flex items-center justify-center">
+              <img src="${topItem.image}" alt="${topItem.name}" class="${isCutout(topItem) ? 'w-full h-full object-contain drop-shadow-[0_12px_18px_rgba(0,0,0,0.72)]' : 'w-[86%] h-full object-cover rounded-2xl shadow-xl'}" />
+              ${outerOverlayHtml}
+              ${accFloatHtml}
             </div>
 
-            <!-- Shoes resting beneath the hanging garments -->
+            <!-- Seamless Bottom directly tucked under Top -->
+            <div class="relative z-10 w-[134px] sm:w-[148px] h-[156px] sm:h-[172px] flex items-start justify-center">
+              <img src="${bottomItem.image}" alt="${bottomItem.name}" class="${isCutout(bottomItem) ? 'w-full h-full object-contain object-top drop-shadow-[0_14px_20px_rgba(0,0,0,0.7)]' : 'w-[84%] h-full object-cover rounded-2xl shadow-xl'}" />
+            </div>
+
+            <!-- Shoes peeking right beneath trouser hems -->
             ${shoesHtml}
+          </div>
+        `;
+
+        return `
+          <button data-outfit-id="${outfit.id}" class="outfit-cluster group relative flex flex-col items-center shrink-0 pt-[36px] pb-3 px-6 sm:px-7 rounded-3xl transition ${
+            selected ? 'bg-amber-950/15 ring-1 ring-amber-400/55 shadow-[0_0_48px_rgba(245,198,122,0.22)] scale-[1.03]' : 'opacity-65 hover:opacity-95 hover:bg-stone-900/45'
+          }">
+            <!-- Single-Hanger Vertical Stacked Outfit Look -->
+            <div class="flex flex-col items-center">
+              ${hangerHtml}
+            </div>
 
             <!-- Boutique Paper Hang-Tag Summary -->
             <div class="hang-tag mt-2.5 px-3 py-1.5 rounded-lg flex items-center gap-2.5">
@@ -2037,7 +2221,8 @@
           r.readAsDataURL(file);
         });
         if (!dataUrl) continue;
-        const color = await extractDominantColor(dataUrl);
+        const cutoutUrl = await removeSimpleBackground(dataUrl);
+        const color = await extractDominantColor(cutoutUrl);
         const cat = guessCategory(file.name);
         const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
         created.push({
@@ -2047,8 +2232,8 @@
           color,
           formality: 'Casual',
           season: 'All-Season',
-          image: dataUrl,
-          isSample: false
+          image: cutoutUrl,
+          isSample: cutoutUrl.startsWith('data:image/png')
         });
       }
       return created;
@@ -2503,7 +2688,8 @@
       flash.style.opacity = '0.75';
       setTimeout(() => { flash.style.opacity = '0'; }, 120);
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+      const rawUrl = canvas.toDataURL('image/jpeg', 0.88);
+      const dataUrl = await removeSimpleBackground(rawUrl);
       const dominantColor = await extractDominantColor(dataUrl);
       const cName = describeColor(dominantColor);
 
@@ -2515,7 +2701,7 @@
         formality: 'Casual',
         season: 'All-Season',
         image: dataUrl,
-        isSample: false
+        isSample: dataUrl.startsWith('data:image/png')
       });
 
       renderScannerStrip();
@@ -2625,7 +2811,12 @@
       const prof = getUserColorProfile();
       const recs = buildMissingRecommendations();
       const badge = document.getElementById('missingTabBadge');
-      if (badge) badge.textContent = recs.length;
+      const pullWrap = document.getElementById('missingPullTabWrap');
+      if (pullWrap) pullWrap.classList.toggle('hidden', state.items.length === 0);
+      if (badge) {
+        badge.classList.toggle('hidden', state.items.length === 0);
+        badge.textContent = recs.length;
+      }
 
       const seasonTag = document.getElementById('missingSheetSeasonTag');
       if (seasonTag) seasonTag.textContent = `Tailored for ${prof.season} · 2026 Trends`;
@@ -2683,6 +2874,44 @@
       const sheet = document.getElementById('missingSheet');
       sheet.classList.remove('open');
       sheet.setAttribute('aria-hidden', 'true');
+    }
+
+
+    // Weather-aware fetch (Open-Meteo, Sundargarh default, zero API key required)
+    async function fetchLiveWeather() {
+      try {
+        const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=22.1167&longitude=84.0303&current=temperature_2m');
+        if (!res.ok) return;
+        const data = await res.json();
+        const tempC = Math.round(data?.current?.temperature_2m);
+        if (!Number.isFinite(tempC)) return;
+        const label = tempC <= 20 ? 'Cool' : tempC >= 29 ? 'Warm' : 'Mild';
+        state.weather = { tempC, label };
+        const badge = document.getElementById('weatherBadge');
+        const text = document.getElementById('weatherBadgeText');
+        if (badge && text) {
+          badge.classList.remove('hidden');
+          text.textContent = `${tempC}°C · ${label}`;
+        }
+        applyRackFilters();
+        renderRack();
+      } catch (e) {
+        // Offline safe: silently skip weather boost
+      }
+    }
+
+    function toggleLockPiece(itemId) {
+      haptic(14);
+      if (state.lockedItemId === itemId) {
+        state.lockedItemId = null;
+        showToast('Unlocked piece — showing full rack');
+      } else {
+        const it = state.items.find(x => x.id === itemId);
+        state.lockedItemId = itemId;
+        showToast(it ? `Showing outfits with ${it.name}` : 'Locked piece');
+      }
+      applyRackFilters();
+      renderRack();
     }
 
     function bindEvents() {
@@ -2797,6 +3026,7 @@
 
       document.getElementById('resetRackFilterBtn').addEventListener('click', () => {
         state.trendFilter = 'All';
+        state.lockedItemId = null;
         state.occasionFilter = 'Any';
         applyRackFilters();
         renderRack();
@@ -2830,6 +3060,52 @@
         document.getElementById('savedBadge').textContent = state.savedOutfits.length;
         renderInspector();
       });
+
+      // Wore This Today (rotates outfit out until laundry reset)
+      document.getElementById('inspWornBtn').addEventListener('click', () => {
+        const outfit = state.filteredOutfits.find(o => o.id === state.selectedOutfitId);
+        if (!outfit) return;
+        haptic(18);
+        if (!Array.isArray(state.wornIds)) state.wornIds = [];
+        if (!state.wornIds.includes(outfit.id)) {
+          state.wornIds.push(outfit.id);
+        }
+        saveState();
+        applyRackFilters();
+        renderRack();
+        showToast('Marked worn today — rotated to Laundry');
+      });
+
+      // Laundry Reset button
+      document.getElementById('laundryResetBtn').addEventListener('click', () => {
+        haptic(14);
+        state.wornIds = [];
+        saveState();
+        applyRackFilters();
+        renderRack();
+        showToast('Laundry cleared — full rotation restored!');
+      });
+
+      // Unlock Piece banner button
+      document.getElementById('unlockPieceBtn').addEventListener('click', () => {
+        state.lockedItemId = null;
+        applyRackFilters();
+        renderRack();
+        showToast('Unlocked — showing all outfits');
+      });
+
+      // Lock piece directly from Closet Modal rack
+      document.getElementById('closetRackBody').addEventListener('click', (e) => {
+        const lockEl = e.target.closest('[data-lock-item]');
+        if (!lockEl) return;
+        e.stopPropagation();
+        toggleLockPiece(lockEl.dataset.lockItem);
+        document.getElementById('closetModal').classList.add('hidden');
+        showStage('app');
+      });
+
+      // Trigger non-blocking weather fetch on load
+      fetchLiveWeather();
 
       // Wardrobe interactions
       document.getElementById('wardrobeFilterBar').addEventListener('click', (e) => {
