@@ -13,7 +13,7 @@ import android.hardware.camera2.CameraManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.DocumentsContract;
+import android.provider.MediaStore;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -171,16 +171,10 @@ public class MainActivity extends AppCompatActivity {
                 }
                 filePathCallback = callback;
 
-                // Open directly to the DCIM/Camera folder instead of showing all photos
-                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                intent.setType("image/*");
+                // Open phone Gallery directly instead of Files browser
+                Intent intent = new Intent(Intent.ACTION_PICK);
+                intent.setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
                 intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    Uri cameraUri = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADCIM%2FCamera");
-                    intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, cameraUri);
-                }
                 try {
                     fileChooserLauncher.launch(intent);
                 } catch (Exception e) {

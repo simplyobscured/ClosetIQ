@@ -790,7 +790,7 @@
           </div>
           <div class="flex-1 space-y-2">
             <label for="editName" class="block text-xs font-medium text-muted">Name</label>
-            <input id="editName" type="text" class="w-full rounded-xl border border-line px-3 py-2 text-sm text-ink focus:outline-none focus:border-ink" />
+            <input id="editName" type="text" class="w-full rounded-xl border border-line bg-wall/70 px-3 py-2 text-sm text-ink placeholder:text-muted focus:outline-none focus:border-amber-400" />
             <div class="flex items-center gap-2 pt-0.5">
               <input id="editColor" type="color" class="w-8 h-8 rounded-lg border border-line cursor-pointer p-0.5 bg-surface" />
               <span id="editColorText" class="text-xs font-medium text-ink">Color</span>
@@ -800,7 +800,7 @@
         <div class="grid grid-cols-3 gap-2.5">
           <div>
             <label for="editCat" class="block text-[11px] font-medium text-muted mb-1">Category</label>
-            <select id="editCat" class="w-full rounded-xl border border-line px-2 py-2 text-xs text-ink bg-wall/50 focus:outline-none focus:border-ink">
+            <select id="editCat" class="w-full rounded-xl border border-line px-1.5 py-2 text-[11px] text-ink bg-wall/70 focus:outline-none focus:border-amber-400">
               <option value="Top">Top</option>
               <option value="Bottom">Bottom</option>
               <option value="Jacket">Jacket</option>
@@ -811,7 +811,7 @@
           </div>
           <div>
             <label for="editStyle" class="block text-[11px] font-medium text-muted mb-1">Style</label>
-            <select id="editStyle" class="w-full rounded-xl border border-line px-2 py-2 text-xs text-ink bg-wall/50 focus:outline-none focus:border-ink">
+            <select id="editStyle" class="w-full rounded-xl border border-line px-1.5 py-2 text-[11px] text-ink bg-wall/70 focus:outline-none focus:border-amber-400">
               <option value="Casual">Casual</option>
               <option value="Smart Casual">Smart Casual</option>
               <option value="Formal">Formal</option>
@@ -821,7 +821,7 @@
           </div>
           <div>
             <label for="editSeason" class="block text-[11px] font-medium text-muted mb-1">Season</label>
-            <select id="editSeason" class="w-full rounded-xl border border-line px-2 py-2 text-xs text-ink bg-wall/50 focus:outline-none focus:border-ink">
+            <select id="editSeason" class="w-full rounded-xl border border-line px-1.5 py-2 text-[11px] text-ink bg-wall/70 focus:outline-none focus:border-amber-400">
               <option value="All-Season">All-Season</option>
               <option value="Summer">Summer</option>
               <option value="Winter">Winter</option>
@@ -1611,7 +1611,9 @@
     let toastTimer = null;
     function showToast(msg) {
       const el = document.getElementById('toast');
-      document.getElementById('toastText').textContent = msg;
+      const txt = document.getElementById('toastText');
+      if (!el || !txt) return;
+      txt.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
@@ -2077,13 +2079,13 @@
       const inspector = document.getElementById('inspectorPanel');
 
       if (!state.filteredOutfits.length) {
-        if (state.items.length > 0 && state.trendFilter === 'all' && state.occasionFilter === 'All') {
+        if (state.items.length > 0 && state.trendFilter === 'All' && state.occasionFilter === 'Any') {
           const singleHangers = state.items.map((it, idx) => {
             const isPng = it && (it.isSample || (typeof it.image === 'string' && it.image.startsWith('data:image/png')));
             const swayClass = idx % 2 === 0 ? 'hanger-sway-a' : 'hanger-sway-b';
             return `
               <button data-edit-single="${it.id}" class="single-rack-item group relative flex flex-col items-center shrink-0 pt-[36px] pb-3 px-5 sm:px-6 rounded-3xl bg-amber-950/15 ring-1 ring-amber-400/40 ${swayClass}" style="animation-delay:${(idx * 0.4).toFixed(2)}s">
-                <div class="w-[108px] sm:w-[120px] -mb-[30px] sm:-mb-[34px] relative z-10 pointer-events-none">${hangerHookSvg(false)}</div>
+                <div class="w-[104px] sm:w-[116px] -mb-[36px] sm:-mb-[40px] relative z-10 pointer-events-none">${hangerHookSvg(false)}</div>
                 <div class="relative z-20 w-[144px] sm:w-[160px] h-[160px] sm:h-[178px] flex items-start justify-center">
                   <img src="${it.image}" alt="${it.name}" class="${isPng ? 'w-full h-full object-contain object-top drop-shadow-[0_12px_20px_rgba(0,0,0,0.82)]' : 'w-[86%] h-full object-cover rounded-2xl shadow-xl'}" />
                 </div>
@@ -2139,11 +2141,11 @@
           : 'w-[86%] h-full object-cover rounded-2xl shadow-xl';
 
         // Jacket: Top ONLY shows inside the open upper-half V-zone!
-        // Pullover: Uncropped Top shifted down slightly so its bottom hem pokes out just a bit beneath the Pullover!
+        // Pullover: Uncropped Pullover on top; inner Top anchored flush below bottom so ~14px of its hem ALWAYS peeks out!
         const topLayerStyle = (outerItem && isCutout(outerItem))
           ? (isJacket
               ? 'clip-path: polygon(28% 0%, 72% 0%, 56% 52%, 44% 52%);'
-              : 'transform: translateY(10px) scale(0.98);')
+              : `position: absolute; left: 50%; bottom: ${Math.round(-12 * outerScale)}px; transform: translateX(-50%) scale(${Math.min(1.02, +(outerScale * 0.96).toFixed(2))}); transform-origin: bottom center; width: 100%; height: 88%; object-fit: contain; object-position: bottom center; filter: drop-shadow(0 1px 1px rgba(255,255,255,0.16));`)
           : '';
 
         const outerOverlayHtml = outerItem ? (
@@ -2173,10 +2175,10 @@
         const hangerHtml = `
           <div class="relative z-10 flex flex-col items-center w-[156px] sm:w-[174px] ${swayClass}" style="animation-delay:${(idx * 0.45).toFixed(2)}s">
             <!-- Single Wooden Hanger tucked inside the collar so hook pops out the center -->
-            <div class="w-[108px] sm:w-[120px] -mb-[30px] sm:-mb-[34px] relative z-10 pointer-events-none">${hangerHookSvg(false)}</div>
+            <div class="w-[104px] sm:w-[116px] -mb-[36px] sm:-mb-[40px] relative z-10 pointer-events-none">${hangerHookSvg(false)}</div>
 
             <!-- Seamless Layered Top + Jacket/Pullover with auto-matched shoulders -->
-            <div class="relative z-20 ${isPullover ? '-mb-3 sm:-mb-4' : '-mb-5 sm:-mb-6'} w-[148px] sm:w-[164px] h-[136px] sm:h-[150px] flex items-start justify-center">
+            <div class="relative z-20 ${isPullover ? '-mb-2 sm:-mb-2.5' : '-mb-5 sm:-mb-6'} w-[148px] sm:w-[164px] h-[136px] sm:h-[150px] flex items-start justify-center">
               <img src="${topItem.image}" alt="${topItem.name}" class="relative z-20 ${topLayerClass}" style="${topLayerStyle}" />
               ${outerOverlayHtml}
               ${accFloatHtml}
@@ -2565,8 +2567,12 @@
       if (!img) return dataUrl;
       const rotated = drawRotatedCanvas(img, 90);
       const rUrl = rotated.toDataURL('image/png');
-      const trimmed = await normalizeAndAutoOrientGarment(rUrl, '', false);
-      return trimmed.image;
+      try {
+        const trimmed = await normalizeAndAutoOrientGarment(rUrl, '', false);
+        return (trimmed && trimmed.image) ? trimmed.image : rUrl;
+      } catch (e) {
+        return rUrl;
+      }
     }
 
     function hasNativeAi() {
@@ -3881,35 +3887,36 @@
       }
 
 
-      // Pull-Up "MISSING" Second Screen events (click + swipe/drag up)
+      // Pull-Up "MISSING" Second Screen events (deferred — safely skipped when absent)
       const pullTab = document.getElementById('missingPullTab');
       const closeSheetBtn = document.getElementById('closeMissingSheetBtn');
       const sheetHandle = document.getElementById('missingSheetHandle');
+      if (pullTab && closeSheetBtn && sheetHandle) {
+        let dragStartY = null;
+        pullTab.addEventListener('pointerdown', (e) => { dragStartY = e.clientY; });
+        pullTab.addEventListener('pointermove', (e) => {
+          if (dragStartY !== null && dragStartY - e.clientY > 28) {
+            dragStartY = null;
+            openMissingSheet();
+          }
+        });
+        pullTab.addEventListener('pointerup', () => { dragStartY = null; });
+        pullTab.addEventListener('click', openMissingSheet);
 
-      let dragStartY = null;
-      pullTab.addEventListener('pointerdown', (e) => { dragStartY = e.clientY; });
-      pullTab.addEventListener('pointermove', (e) => {
-        if (dragStartY !== null && dragStartY - e.clientY > 28) {
-          dragStartY = null;
-          openMissingSheet();
-        }
-      });
-      pullTab.addEventListener('pointerup', () => { dragStartY = null; });
-      pullTab.addEventListener('click', openMissingSheet);
-
-      closeSheetBtn.addEventListener('click', closeMissingSheet);
-      let closeStartY = null;
-      sheetHandle.addEventListener('pointerdown', (e) => {
-        if (e.target.closest('button')) return;
-        closeStartY = e.clientY;
-      });
-      sheetHandle.addEventListener('pointermove', (e) => {
-        if (closeStartY !== null && e.clientY - closeStartY > 45) {
-          closeStartY = null;
-          closeMissingSheet();
-        }
-      });
-      sheetHandle.addEventListener('pointerup', () => { closeStartY = null; });
+        closeSheetBtn.addEventListener('click', closeMissingSheet);
+        let closeStartY = null;
+        sheetHandle.addEventListener('pointerdown', (e) => {
+          if (e.target.closest('button')) return;
+          closeStartY = e.clientY;
+        });
+        sheetHandle.addEventListener('pointermove', (e) => {
+          if (closeStartY !== null && e.clientY - closeStartY > 45) {
+            closeStartY = null;
+            closeMissingSheet();
+          }
+        });
+        sheetHandle.addEventListener('pointerup', () => { closeStartY = null; });
+      }
 
       // Edit Modal
       document.getElementById('closeEditModal').addEventListener('click', closeEdit);
@@ -3971,5 +3978,9 @@
     if (state.hasCompletedSetup && state.filteredOutfits.length) centerSelectedOutfit();
     refreshIcons();
   </script>
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-[100] pointer-events-none px-4 py-2 rounded-full bg-stone-900/95 border border-amber-400/45 shadow-2xl backdrop-blur-sm">
+    <span id="toastText" class="text-xs font-medium text-amber-100 whitespace-nowrap"></span>
+  </div>
 </body>
 </html>
