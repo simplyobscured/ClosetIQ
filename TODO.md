@@ -3,7 +3,7 @@
 Deferred until committing to the public Google Play Store launch:
 
 - [ ] **Re-add `MISSING` wardrobe-gap feature** with real product photos (via an official shopping API or bundled studio product photography) instead of flat SVG illustrations, linking cleanly to live retail pages.
-- [ ] **Native AI background removal:** Integrate Google ML Kit Subject Segmentation in Android Java so patterned beds, carpets, and messy rooms cut out cleanly offline.
+- [x] **Native AI background removal & article identification:** Integrated Google ML Kit Subject Segmentation + Image Labeling in Android Java so patterned beds, carpets, and messy rooms cut out cleanly on-device.
 - [ ] **Play Store release prep:**
   - Bump `compileSdk` / `targetSdk` to Play's current required API level.
   - Set up a release upload keystore and GitHub Secrets to build a signed `.aab`.

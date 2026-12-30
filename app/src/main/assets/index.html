@@ -881,6 +881,9 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <button id="scannerTorchBtn" type="button" title="Toggle flashlight" aria-pressed="false" class="p-2 rounded-xl bg-stone-900/90 border border-stone-700 text-stone-200 hover:border-amber-400 transition">
+          <i data-lucide="flashlight" class="w-4 h-4"></i>
+        </button>
         <button id="scannerFlipBtn" type="button" title="Switch camera" class="p-2 rounded-xl bg-stone-900/90 border border-stone-700 text-stone-200 hover:border-amber-400 transition">
           <i data-lucide="switch-camera" class="w-4 h-4"></i>
         </button>
@@ -2184,6 +2187,67 @@
     }
 
     /* ============================================================
+       NATIVE ON-DEVICE AI BRIDGE (Google ML Kit)
+       ============================================================ */
+    const nativeAiPending = new Map();
+    window.onNativeGarmentProcessed = function(requestId, cutoutDataUrl, detectedCategory, labelsJson, usedAiCutout) {
+      const resolver = nativeAiPending.get(requestId);
+      if (!resolver) return;
+      nativeAiPending.delete(requestId);
+      let labels = [];
+      try { labels = JSON.parse(labelsJson || '[]'); } catch (e) {}
+      resolver({
+        image: cutoutDataUrl || '',
+        category: detectedCategory || '',
+        labels,
+        usedAiCutout: !!usedAiCutout
+      });
+    };
+
+    function hasNativeAi() {
+      return !!(window.HangfitsNative && typeof window.HangfitsNative.processGarment === 'function');
+    }
+
+    async function processGarmentImage(dataUrl) {
+      if (hasNativeAi()) {
+        const reqId = 'ai_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+        const aiResult = await new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            if (nativeAiPending.has(reqId)) {
+              nativeAiPending.delete(reqId);
+              resolve(null);
+            }
+          }, 12000);
+          nativeAiPending.set(reqId, (res) => {
+            clearTimeout(timer);
+            resolve(res);
+          });
+          try {
+            window.HangfitsNative.processGarment(dataUrl, reqId);
+          } catch (e) {
+            clearTimeout(timer);
+            nativeAiPending.delete(reqId);
+            resolve(null);
+          }
+        });
+        if (aiResult && aiResult.image) {
+          if (aiResult.usedAiCutout) {
+            return aiResult;
+          }
+          const jsCutout = await removeSimpleBackground(dataUrl);
+          return {
+            image: jsCutout,
+            category: aiResult.category || '',
+            labels: aiResult.labels || [],
+            usedAiCutout: false
+          };
+        }
+      }
+      const jsCutout = await removeSimpleBackground(dataUrl);
+      return { image: jsCutout, category: '', labels: [], usedAiCutout: false };
+    }
+
+    /* ============================================================
        UPLOAD HANDLERS
        ============================================================ */
     async function parseFiles(fileList) {
@@ -2197,13 +2261,18 @@
           r.readAsDataURL(file);
         });
         if (!dataUrl) continue;
-        const cutoutUrl = await removeSimpleBackground(dataUrl);
+        const processed = await processGarmentImage(dataUrl);
+        const cutoutUrl = processed.image;
         const color = await extractDominantColor(cutoutUrl);
-        const cat = guessCategory(file.name);
+        const cat = processed.category || guessCategory(file.name);
         const cleanName = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+        const cName = describeColor(color);
+        const displayName = (processed.category && /^IMG|^PXL|^DSC|^Screenshot|^image|^photo/i.test(cleanName))
+          ? `${cName} ${cat}`
+          : (cleanName ? cleanName.slice(0, 26) : `${cName} ${cat}`);
         created.push({
           id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-          name: cleanName ? cleanName.slice(0, 26) : `${describeColor(color)} ${cat}`,
+          name: displayName,
           category: cat,
           color,
           formality: 'Casual',
@@ -2544,12 +2613,62 @@
     const scanner = {
       stream: null,
       facingMode: 'environment',
+      torchOn: false,
       activeCat: 'Top',
       activeLabel: 'Tops',
       captured: []
     };
 
+    function updateTorchBtnUI() {
+      const btn = document.getElementById('scannerTorchBtn');
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', scanner.torchOn ? 'true' : 'false');
+      btn.className = scanner.torchOn
+        ? 'p-2 rounded-xl bg-amber-500 border border-amber-400 text-stone-950 shadow-[0_0_12px_rgba(251,191,36,0.5)] transition'
+        : 'p-2 rounded-xl bg-stone-900/90 border border-stone-700 text-stone-200 hover:border-amber-400 transition';
+    }
+
+    async function setScannerTorch(enable) {
+      let applied = false;
+      try {
+        const track = scanner.stream && scanner.stream.getVideoTracks()[0];
+        if (track && typeof track.applyConstraints === 'function') {
+          const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
+          if (caps && caps.torch) {
+            await track.applyConstraints({ advanced: [{ torch: !!enable }] });
+            applied = true;
+          }
+        }
+      } catch (e) {}
+
+      if (!applied && window.HangfitsNative && typeof window.HangfitsNative.toggleTorch === 'function') {
+        try {
+          applied = !!window.HangfitsNative.toggleTorch(!!enable);
+        } catch (e) {}
+      }
+
+      scanner.torchOn = applied ? !!enable : false;
+      updateTorchBtnUI();
+      if (!applied && enable) {
+        showToast('Flashlight unavailable on this camera');
+      }
+      return applied;
+    }
+
     function stopScannerCamera() {
+      if (scanner.torchOn) {
+        try {
+          const track = scanner.stream && scanner.stream.getVideoTracks()[0];
+          if (track && typeof track.applyConstraints === 'function') {
+            track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+          }
+        } catch (e) {}
+        if (window.HangfitsNative && typeof window.HangfitsNative.toggleTorch === 'function') {
+          try { window.HangfitsNative.toggleTorch(false); } catch (e) {}
+        }
+        scanner.torchOn = false;
+        updateTorchBtnUI();
+      }
       if (scanner.stream) {
         scanner.stream.getTracks().forEach(t => t.stop());
         scanner.stream = null;
@@ -2665,14 +2784,19 @@
       setTimeout(() => { flash.style.opacity = '0'; }, 120);
 
       const rawUrl = canvas.toDataURL('image/jpeg', 0.88);
-      const dataUrl = await removeSimpleBackground(rawUrl);
+      const statusEl = document.getElementById('scannerStatusText');
+      if (statusEl) statusEl.textContent = hasNativeAi() ? 'AI cutting out garment…' : 'Cutting out garment…';
+
+      const processed = await processGarmentImage(rawUrl);
+      const dataUrl = processed.image;
+      const detectedCat = processed.category || scanner.activeCat;
       const dominantColor = await extractDominantColor(dataUrl);
       const cName = describeColor(dominantColor);
 
       scanner.captured.push({
         id: 'scan_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name: `${cName} ${scanner.activeCat}`,
-        category: scanner.activeCat,
+        name: `${cName} ${detectedCat}`,
+        category: detectedCat,
         color: dominantColor,
         formality: 'Casual',
         season: 'All-Season',
@@ -2680,8 +2804,11 @@
         isSample: dataUrl.startsWith('data:image/png')
       });
 
+      if (statusEl) statusEl.textContent = 'Frame garment inside brackets & tap shutter';
       renderScannerStrip();
-      showToast(`Captured ${cName} ${scanner.activeCat}`);
+      const aiNote = processed.usedAiCutout ? ' · AI cutout' : '';
+      const catNote = processed.category ? ` (AI: ${detectedCat})` : '';
+      showToast(`Captured ${cName} ${detectedCat}${catNote}${aiNote}`);
     }
 
     async function finishScanner() {
@@ -3260,6 +3387,12 @@
 
       // Inbuilt Camera Scanner controls
       document.getElementById('closeScannerBtn').addEventListener('click', closeScanner);
+      const torchBtn = document.getElementById('scannerTorchBtn');
+      if (torchBtn) {
+        torchBtn.addEventListener('click', () => {
+          setScannerTorch(!scanner.torchOn);
+        });
+      }
       document.getElementById('scannerFlipBtn').addEventListener('click', () => {
         scanner.facingMode = scanner.facingMode === 'environment' ? 'user' : 'environment';
         startScannerCamera();
