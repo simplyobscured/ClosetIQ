@@ -1,4 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="studio_bg">#0F0E0C</color>
-    <color name="studio_accent">#E09F5A</color>
+    <color name="bg_dark">#0F0E0C</color>
+    <color name="surface">#1B1915</color>
+    <color name="surface_elevated">#25221C</color>
+    <color name="line">#332E27</color>
+    <color name="ink">#F5F0E6</color>
+    <color name="ink_muted">#A8A29E</color>
+    <color name="accent">#F59E0B</color>
+    <color name="accent_soft">#33F59E0B</color>
+    <color name="danger">#EF4444</color>
+    <color name="success">#10B981</color>
 </resources>

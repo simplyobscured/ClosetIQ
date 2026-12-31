@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- Live Camera2 Preview -->
+    <TextureView
+        android:id="@+id/scannerTextureView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Dashed Garment Silhouette Guide + Toggleable 3x3 Alignment Grid -->
+    <com.hangfits.app.ScannerOverlayView
+        android:id="@+id/scannerOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Top Controls Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:padding="14dp"
+        android:background="#880F0E0C">
+
+        <Button
+            android:id="@+id/btnScannerClose"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="Close"
+            android:textSize="12sp"
+            android:textAllCaps="false"
+            android:textColor="@color/ink"
+            android:background="@drawable/bg_btn_surface"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/btnScannerGrid"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="Grid Off"
+            android:textSize="12sp"
+            android:textAllCaps="false"
+            android:textColor="@color/ink"
+            android:background="@drawable/bg_btn_surface"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:layout_marginEnd="8dp" />
+
+        <Button
+            android:id="@+id/btnScannerTorch"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="Torch Off"
+            android:textSize="12sp"
+            android:textAllCaps="false"
+            android:textColor="@color/ink"
+            android:background="@drawable/bg_btn_surface"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp" />
+    </LinearLayout>
+
+    <!-- Live Low-Light Warning Pill -->
+    <TextView
+        android:id="@+id/scannerLowLightPill"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="70dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:background="@drawable/bg_pill_gold"
+        android:text="Low light — tap Torch for cleaner cutout"
+        android:textColor="@color/accent"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- Bottom Tip + Shutter + Gallery Bar -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:padding="18dp"
+        android:background="#AA0F0E0C">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Lay garment flat on a contrasting surface inside the guide"
+            android:textColor="@color/ink_muted"
+            android:textSize="12sp"
+            android:layout_marginBottom="14dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <Button
+                android:id="@+id/btnScannerGallery"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:text="Gallery"
+                android:textSize="12sp"
+                android:textAllCaps="false"
+                android:textColor="@color/ink"
+                android:background="@drawable/bg_btn_surface"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/btnScannerShutter"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:background="@drawable/bg_shutter"
+                android:contentDescription="Capture photo" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <View
+                android:layout_width="76dp"
+                android:layout_height="1dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
